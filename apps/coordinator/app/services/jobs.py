@@ -5,6 +5,8 @@ work units are created together, so a job never exists without its full
 decomposition. Units are deterministic ranges (1-based, last chunk clamped).
 """
 
+from __future__ import annotations
+
 import math
 import uuid
 from datetime import datetime, timezone
