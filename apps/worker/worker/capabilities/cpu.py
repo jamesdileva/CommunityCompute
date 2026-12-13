@@ -13,7 +13,9 @@ from worker.capabilities.schema import CPUInfo
 
 
 def discover_cpu() -> CPUInfo:
-    info = CPUInfo(arch=platform.machine(), processor=platform.processor())
+    # platform.processor() is empty on Linux runners; fall back to machine.
+    info = CPUInfo(arch=platform.machine(),
+                   processor=platform.processor() or platform.machine())
     if psutil is None:
         return info
     try:
