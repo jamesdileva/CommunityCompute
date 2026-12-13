@@ -16,9 +16,9 @@ Honest limits, deliberately documented:
 - *Read* denial of Medium objects is NOT enforced (that needs AppContainer,
   whose profile API is absent from this Windows SKU — see worklog). A low
   process can still read files; it cannot corrupt them.
-- Network isolation is NOT provided here either (no capability token).
-  Sprint 21's static import scan + audit logging remains that control until
-  a container/AppContainer path exists.
+- Network isolation is NOT in this module: Sprint 44's in-process socket
+  guard (worker/sandbox/guard.py) covers Python-level egress on Windows,
+  and Sprint 45 adds kernel netns via unshare on POSIX (see sandbox.py).
 
 All of this is stdlib ctypes; no new dependencies.
 """
@@ -31,32 +31,38 @@ from dataclasses import dataclass
 import ctypes
 from ctypes import wintypes
 
-kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+if os.name == "nt":
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
 
-# Explicit signatures for calls where ctypes' default int passing truncates
-# 64-bit handles (e.g. the -1 pseudo-handle from GetCurrentProcess → err 6).
-kernel32.GetCurrentProcess.restype = wintypes.HANDLE
-kernel32.CreateJobObjectW.restype = wintypes.HANDLE
-advapi32.OpenProcessToken.argtypes = [
-    wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)
-]
-advapi32.DuplicateTokenEx.argtypes = [
-    wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
-    wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE),
-]
-advapi32.SetTokenInformation.argtypes = [
-    wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD
-]
-advapi32.AllocateAndInitializeSid.argtypes = [wintypes.LPVOID] + [wintypes.DWORD] * 8 + [
-    ctypes.POINTER(ctypes.c_void_p)
-]
-# Job object calls live in kernel32, not advapi32.
-kernel32.SetInformationJobObject.argtypes = [
-    wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD
-]
-kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
-kernel32.CreateProcessW.restype = wintypes.BOOL
+    # Explicit signatures for calls where ctypes' default int passing truncates
+    # 64-bit handles (e.g. the -1 pseudo-handle from GetCurrentProcess → err 6).
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    advapi32.OpenProcessToken.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)
+    ]
+    advapi32.DuplicateTokenEx.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
+        wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE),
+    ]
+    advapi32.SetTokenInformation.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD
+    ]
+    advapi32.AllocateAndInitializeSid.argtypes = \
+        [wintypes.LPVOID] + [wintypes.DWORD] * 8 + [
+            ctypes.POINTER(ctypes.c_void_p)
+        ]
+    # Job object calls live in kernel32, not advapi32.
+    kernel32.SetInformationJobObject.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD
+    ]
+    kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel32.CreateProcessW.restype = wintypes.BOOL
+else:
+    # POSIX: this module must import cleanly (sandbox.py branches by platform
+    # before touching any primitive); the handles simply do not exist here.
+    kernel32 = advapi32 = None  # type: ignore[assignment]
 
 TOKEN_ALL_ACCESS = 0xF01FF
 SecurityImpersonation = 2
