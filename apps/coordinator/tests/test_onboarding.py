@@ -47,6 +47,7 @@ def test_public_catalog_served_without_auth(client: TestClient):
         "embeddings",
         "image_generate",
         "distributed_linreg",
+        "kdf_batch",
     }
 
 

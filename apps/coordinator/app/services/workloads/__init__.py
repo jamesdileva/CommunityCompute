@@ -10,6 +10,7 @@ from app.services.workloads import (
     embeddings,
     hello_compute,
     image_generate,
+    kdf_batch,
     stats_range,
 )
 from packages.protocol.workloads import (
@@ -26,7 +27,7 @@ from packages.protocol.workloads import (
 # Sprint 39 adds distributed_linreg: the first W2 coordinated type.
 KNOWN_WORKLOAD_TYPES = frozenset(
     {"hello_compute", "stats_range", "embeddings", "image_generate",
-     "distributed_linreg"}
+     "distributed_linreg", "kdf_batch"}
 )
 
 
@@ -69,6 +70,8 @@ def expected(workload_type: str, op: str, range_start: int, range_end: int,
         return image_generate.compute(range_start, range_end, size, seed)
     if workload_type == "distributed_linreg":
         return distributed_linreg.compute_range(range_start, range_end, params)
+    if workload_type == "kdf_batch":
+        return kdf_batch.compute_range(range_start, range_end, params)
     raise ValueError(f"unknown workload type {workload_type!r}")
 
 
@@ -76,12 +79,13 @@ def output_hash(workload_type: str, op: str, value: object, params: dict | None 
     if workload_type == "hello_compute":
         return hello_compute.output_hash(op, value)
     if workload_type in ("stats_range", "embeddings", "image_generate",
-                         "distributed_linreg"):
+                         "distributed_linreg", "kdf_batch"):
         module = {
             "stats_range": stats_range,
             "embeddings": embeddings,
             "image_generate": image_generate,
             "distributed_linreg": distributed_linreg,
+            "kdf_batch": kdf_batch,
         }[workload_type]
         return module.output_hash(value)
     raise ValueError(f"unknown workload type {workload_type!r}")

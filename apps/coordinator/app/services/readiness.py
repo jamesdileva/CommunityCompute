@@ -52,6 +52,16 @@ def _has_dir(*parts: str) -> bool:
     return bool(root and (root.joinpath(*parts)).is_dir())
 
 
+def _has_real_workload() -> bool:
+    """kdf_batch in the signed catalog = a real, sandbox-only workload exists."""
+    try:
+        from packages.protocol.workloads import WORKLOAD_CATALOG
+
+        return "kdf_batch" in WORKLOAD_CATALOG
+    except Exception:  # noqa: BLE001 - readiness must never crash on import issues
+        return False
+
+
 def _check(item: str, status: str, summary: str, evidence: list[str]) -> dict:
     return {"item": item, "status": status, "summary": summary, "evidence": evidence}
 
@@ -208,9 +218,16 @@ def build_readiness(
              "COORDINATOR_SSL_CERTFILE/COORDINATOR_SSL_KEYFILE are set "
              "(Sprint 41 fail-closed guard; see docs/tls.md)."
          )},
-        {"item": "real_workloads", "met": False,
-         "detail": "Only deterministic stub workloads exist; no sandboxed AI "
-                   "runtime is bundled."},
+        {"item": "real_workloads",
+         "met": _has_real_workload(),
+         "detail": (
+             "kdf_batch runs real scrypt derivations only inside the "
+             "network-blocked sandbox (Sprint 44; docs/real-workloads.md); "
+             "remaining catalog workloads are deterministic stubs."
+             if _has_real_workload() else
+             "Only deterministic stub workloads exist; no sandboxed AI "
+             "runtime is bundled."
+         )},
         {"item": "worker_auto_update", "met": False,
          "detail": "Update is check-only; public contributors would need to "
                    "reinstall by hand."},

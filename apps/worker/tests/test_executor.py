@@ -207,12 +207,15 @@ def test_registry_dispatch_and_miss():
     from worker.execution.distributed_linreg import DistributedLinregExecutor
 
     assert isinstance(executor_for("distributed_linreg"), DistributedLinregExecutor)
+    from worker.execution.kdf_batch import KdfBatchExecutor
+
+    assert isinstance(executor_for("kdf_batch"), KdfBatchExecutor)
     assert executor_for("nope") is None
     assert sorted(supported_runtimes()) == [
         "distributed_linreg", "embeddings", "hello_compute", "image_generate",
-        "stats_range",
+        "kdf_batch", "stats_range",
     ]
-    assert len(list_executors()) == 5
+    assert len(list_executors()) == 6
 
 
 def test_unknown_workload_fails_closed():

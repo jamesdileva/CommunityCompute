@@ -1251,6 +1251,37 @@ Proven locally (PC A = this PC `james` 192.168.4.68 → localhost coordinator); 
 - Wrong operator tokens feed the Sprint 42 abuse counter like any 401 -- token probing escalates to a source block automatically.
 **Next steps (hardening sequence, one at a time):**
 - Next: network-isolated real workloads (sandboxed AI runtimes; currently deterministic stubs only).
+
+---
+
+## 2026-12-13 - Sprint 44: Network-Isolated Real Workloads (scope)
+**Goal:** Close the `real_workloads` public-enrollment blocker: a real (non-stub) compute workload that only executes inside the sandbox with network egress blocked (hardening sequence, one item at a time). Single-host proof — no second machine needed (laptop only matters for the later cross-network item).
+**Scope (confirmed with user):**
+- In: new `kdf_batch` workload (stdlib hashlib scrypt KDF batches — real CPU work, exact byte verification coordinator-side, signed definition, 20c rate-card price, executor refuses to run outside the sandbox via a `CC_SANDBOXED` marker); sandbox network guard installed in the child before workload code runs (socket creation/connect/bind/listen + DNS refuse with a clear blocked error); sandbox child env scrubbed to an allowlist (no credentials/proxy vars leak into units); canary probe path (`probe_network` param attempts an outbound connect and must fail closed); readiness `real_workloads` derived; tests + live demo (sandboxed worker completes a kdf job, canary probe blocked); `docs/real-workloads.md` with honest limits (in-process guard is cooperative against native code; OS firewall/AppContainer remains a deployment step).
+- Out: torch/model-runtime workloads (float determinism + undeclared heavy dep), Ollama/loopback-server workloads (need a network peer), Linux sandbox parity (next hardening item), cross-network test (later), protocol message changes.
+**Next steps:** implement workload + executor + guard/env scrub, tests, live demo, docs, verify + commit.
+
+---
+
+## 2026-12-13 - Sprint 44: Network-Isolated Real Workloads (close)
+**Goal:** Close the `real_workloads` public-enrollment blocker with a real, sandbox-only, network-blocked workload.
+**Changes:**
+- Workload: `kdf_batch` -- real scrypt KDF derivations (stdlib hashlib/OpenSSL; params seed/cost 10..16/probe_network), signed definition v1, coordinator reference in app/services/workloads/kdf_batch.py (exact digest re-derivation), 20c rate-card price, KNOWN_WORKLOAD_TYPES + dispatch wiring
+- Worker: worker/execution/kdf_batch.py executor -- refuses to run without CC_SANDBOXED=1 (fail-closed outside --sandbox), local verify recompute; registered in execution/registry.py. Canary connect lives in the sandbox runner (platform code), not the executor -- the Sprint 21 static boundary (no socket imports in workload modules) caught and corrected the first placement
+- Sandbox: worker/sandbox/guard.py install_network_block() (socket construction/connect/socketpair/DNS all raise PermissionError) installed by runner.py before workload imports; probe_network units intercepted by the runner and failed closed; _child_env() scrubbed to an allowlist (PATH/system vars) + CC_SANDBOXED=1 -- parent credentials/proxies never reach a unit
+- Readiness: real_workloads blocker derived from catalog presence of kdf_batch (met=true)
+- Tests: apps/coordinator/tests/test_kdf_batch.py (8: independent scrypt digests, param validation, registry, HTTP completion, corruption rejection, paid settlement 16c/unit default share + pricing/catalog, readiness, demo verdict); apps/worker/tests/test_kdf_executor.py (8: registry, sandbox refusal, in-sandbox execution, probe delegation, invalid params); apps/worker/tests/test_sandbox_guard.py (3: socket/DNS blocks, env scrub, sealed probe unit fails closed end-to-end in the real sandbox); exact-set tests updated (catalog x3, supported runtimes + count, protocol catalog)
+- Docs/proof: docs/real-workloads.md (design, three isolation layers, honest in-process-guard limits), scripts/kdf_isolation_demo.py (throwaway coordinator + real `worker --sandbox`: kdf job completes, canary probe job fails), pricing.md rate row, .env.example sample card, quick-reference.md section, README status, VERSION -> 0.1.0-sprint44
+**Tests run:**
+- full suite both orders -> 683 passed (was 664); ruff clean on new files (pre-existing S110/B008 conventions untouched)
+- Live: `python scripts/kdf_isolation_demo.py` twice -> kdf job completed yes, canary probe blocked yes, exit 0 both runs (second run after moving the canary into the runner)
+**Decisions:**
+- Stdlib scrypt over a torch/model runtime: exact byte verification survives coordinator/worker split with zero new dependencies, unlike float inference under CPU-only torch with rounding-divergence risk.
+- Sandbox-only enforcement is by marker + guard, not by coordinator fiat: the coordinator cannot see worker sandbox mode, so the executor itself fails closed without CC_SANDBOXED -- an unisolated worker can never silently run real work.
+- The network guard is documented as cooperative/in-process (before workload imports, Python-level sockets/DNS); OS firewall/AppContainer egress control remains a deployment step for hostile native code, stated plainly in docs/real-workloads.md.
+**Next steps (hardening sequence, one at a time):**
+- Next: Linux sandbox parity (Job Object/low-integrity are Windows-only today).
+- Then: cross-network contributor test (this is the item that needs the laptop/second network). Worker auto-update remains check-only. Public enrollment stays NO-GO until all readiness blockers are met (see GET /beta/readiness).
 - Then: Linux sandbox parity, cross-network contributor test. Worker auto-update remains check-only. Public enrollment stays NO-GO until all readiness blockers are met (see GET /beta/readiness).
 - Then: network-isolated real workloads, Linux sandbox parity, cross-network contributor test. Public enrollment stays NO-GO until all blockers are met (see GET /beta/readiness).
 - Then: operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test. Public enrollment stays NO-GO until all blockers are met (see GET /beta/readiness).

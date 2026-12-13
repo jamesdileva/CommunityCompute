@@ -448,6 +448,14 @@ python scripts/operator_auth_demo.py
 #    -> exit 0 only when: no-token 401, wrong-token 401, correct 200, /health open.
 #    docs/operator-auth.md is the contract. Readiness operator_auth derived.
 
+# Network-isolated real workloads (Sprint 44): kdf_batch = real scrypt KDF
+# batches (stdlib hashlib). Sandbox-only: executor refuses without CC_SANDBOXED;
+# sandbox child gets socket/DNS block + allowlist env (no secrets leak in).
+# Worker must run --sandbox for kdf jobs; probe_network=true is the canary.
+python scripts/kdf_isolation_demo.py
+#    -> exit 0 only when: kdf job completes in sandbox AND canary probe fails.
+#    docs/real-workloads.md (incl. honest guard limits). Price 20c/unit.
+
 # Dev DB reset (prototype: disposable; additive bootstrap covers added columns,
 # but removed constraints — e.g. Sprint 8's dropped (job,seq) unique — need a reset)
 Remove-Item communitycompute.db -ErrorAction SilentlyContinue

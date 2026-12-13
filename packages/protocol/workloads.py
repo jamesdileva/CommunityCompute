@@ -90,6 +90,20 @@ WORKLOAD_CATALOG: dict[str, WorkloadDefinition] = {
                 "rounds": "hash mixing rounds per point (default 1)"},
         requirements={"cpu_cores": 1},
     ),
+    # Sprint 44: first real (non-stub) workload — scrypt KDF batches via
+    # stdlib hashlib. Sandbox-only: the worker executor refuses non-sandboxed
+    # execution (network-isolated real workloads, hardening sequence).
+    "kdf_batch": WorkloadDefinition(
+        name="kdf_batch",
+        version="1",
+        description="Real scrypt KDF derivations per id (sandbox-only, "
+                    "network-blocked execution; exact byte verification).",
+        params={"seed": "material seed (default 'cc')",
+                "cost": "scrypt log2(N) cost factor 10..16 (default 12)",
+                "probe_network": "canary: attempt an outbound connect "
+                                   "(default false; must fail closed)"},
+        requirements={"cpu_cores": 1},
+    ),
 }
 
 

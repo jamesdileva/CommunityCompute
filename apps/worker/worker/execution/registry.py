@@ -21,6 +21,7 @@ import threading
 from packages.protocol.signing import verify_manifest
 from packages.protocol.workloads import definition_for, verify_definition
 from worker.execution.distributed_linreg import DistributedLinregExecutor
+from worker.execution.kdf_batch import KdfBatchExecutor
 from worker.execution.embeddings.executor import EmbeddingsExecutor
 from worker.execution.executor import UnitResult, WorkloadExecutor
 from worker.execution.hello_compute import HelloComputeExecutor
@@ -33,6 +34,7 @@ _EXECUTORS: dict[str, WorkloadExecutor] = {
     EmbeddingsExecutor.workload_type: EmbeddingsExecutor(),
     ImageGenerateExecutor.workload_type: ImageGenerateExecutor(),
     DistributedLinregExecutor.workload_type: DistributedLinregExecutor(),
+    KdfBatchExecutor.workload_type: KdfBatchExecutor(),
 }
 
 

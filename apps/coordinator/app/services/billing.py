@@ -49,6 +49,8 @@ DEFAULT_RATE_CARD: dict[str, int] = {
     "image_generate": 25,
     # Sprint 39: coordinated reduction unit (one dataset shard's partials).
     "distributed_linreg": 15,
+    # Sprint 44: real-workload unit (one scrypt derivation batch).
+    "kdf_batch": 20,
 }
 
 

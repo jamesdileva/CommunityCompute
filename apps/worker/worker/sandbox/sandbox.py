@@ -129,13 +129,29 @@ def _spawn(job, token, work_dir: Path):
     return process, thread, parent_write, parent_read
 
 
+_CHILD_ENV_ALLOWLIST = {
+    "PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "COMSPEC",
+    "OS", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE",
+    "PROCESSOR_IDENTIFIER", "LANG", "LC_ALL",
+}
+
+
 def _child_env() -> dict:
-    env = dict(os.environ)
+    """Scrubbed child environment (Sprint 44): allowlist only, no secrets.
+
+    The parent environment (credentials, tokens, proxy settings) never
+    leaks into a unit. PYTHONPATH is rebuilt explicitly and CC_SANDBOXED=1
+    marks sandbox execution for executors that require isolation.
+    """
+    inherited_pythonpath = os.environ.get("PYTHONPATH")
+    env = {k: v for k, v in os.environ.items()
+           if k.upper() in _CHILD_ENV_ALLOWLIST}
     paths = [str(_REPO_ROOT), str(_APPS_WORKER)]
-    if env.get("PYTHONPATH"):
-        paths.append(env["PYTHONPATH"])
+    if inherited_pythonpath:
+        paths.append(inherited_pythonpath)
     env["PYTHONPATH"] = os.pathsep.join(paths)
     env["PYTHONUNBUFFERED"] = "1"
+    env["CC_SANDBOXED"] = "1"
     return env
 
 

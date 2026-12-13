@@ -11,6 +11,7 @@ uses — but inside the sandboxed process with an injected `work_dir`.
 from __future__ import annotations
 
 import json
+import socket
 import sys
 
 
@@ -28,6 +29,27 @@ def main() -> int:
     work_dir = assignment.get("work_dir")
     if not work_dir:
         print(json.dumps({"status": "failed", "error": "assignment missing work_dir"}))
+        return 1
+
+    # Sprint 44: block all networking before any workload code is imported.
+    from worker.sandbox.guard import install_network_block
+
+    install_network_block()
+
+    # Canary (Sprint 44): probe units must fail closed. The connect attempt
+    # lives here in platform code — workload modules may not import socket
+    # (Sprint 21 static boundary). Under the guard this raises immediately.
+    if (assignment.get("params") or {}).get("probe_network") is True:
+        try:
+            sock = socket.create_connection(("127.0.0.1", 9), timeout=2)
+        except Exception as exc:  # noqa: BLE001 - the block is the point
+            print(json.dumps({"status": "failed",
+                              "error": f"network probe blocked: {exc}"}))
+            return 1
+        sock.close()
+        print(json.dumps({"status": "failed",
+                          "error": "network probe unexpectedly succeeded "
+                                   "(isolation broken)"}))
         return 1
 
     from worker.execution.registry import run_unit

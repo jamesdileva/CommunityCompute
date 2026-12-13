@@ -2,7 +2,7 @@
 
 > Community-powered distributed compute network that turns idle consumer PCs into a pool of AI/compute workers.
 
-**Status:** Sprint 43 - operator-endpoint authentication (hardening sequence): when `OPERATOR_TOKEN` is set, operator routes (enrollment/customer/credential admin, operator jobs, network/billing/accounting reads, prune, pause/resume, summaries) require `Authorization: Bearer <token>` (401 otherwise); unset keeps the prototype dev mode with a startup warning on non-loopback binds. Dashboard stores/sends the token; readiness gains a derived `operator_auth` check. Public/worker/customer surfaces unchanged. Live proof in `scripts/operator_auth_demo.py`; contract in `docs/operator-auth.md`. Earlier: Sprint 42 rate limiting + abuse detection; Sprint 41 TLS fail-closed serving. No real money moves and no payouts are executed.
+**Status:** Sprint 44 - network-isolated real workloads (hardening sequence): `kdf_batch`, the first real (non-stub) workload — stdlib scrypt KDF derivations with exact coordinator verification — executes **only** inside the sandbox, whose child now installs a socket/DNS network block and a scrubbed allowlist environment before any workload code runs (canary probe fails closed; honest in-process-guard limits documented). Readiness `real_workloads` derived from the catalog. Live proof in `scripts/kdf_isolation_demo.py`; contract in `docs/real-workloads.md`. Earlier: Sprint 43 operator-endpoint auth; Sprint 42 rate limiting. No real money moves and no payouts are executed.
 
 ## Core loop (stable abstraction)
 
