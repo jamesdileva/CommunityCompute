@@ -46,6 +46,7 @@ def test_public_catalog_served_without_auth(client: TestClient):
         "stats_range",
         "embeddings",
         "image_generate",
+        "distributed_linreg",
     }
 
 

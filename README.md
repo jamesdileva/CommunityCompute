@@ -2,7 +2,7 @@
 
 > Community-powered distributed compute network that turns idle consumer PCs into a pool of AI/compute workers.
 
-**Status:** Sprint 38 - marketplace (contributors publish per-workload asking prices via worker `--offer`, customers submit prepaid jobs at a frozen unit price, the scheduler only matches asks at/below that price, settlement pays the accepted ask and the network keeps the spread; operator summary + customer marketplace view + dashboard tab + live exit proof). Defaults preserve the Sprint 37 split for workers with no offer. No real money moves and no payouts are executed — see `docs/pricing.md` and `docs/marketplace.md`. Earlier: Sprint 37 paid compute experiment (prepaid balances, rate card, upfront charges, contributor/network compensation); Sprint 36 public community network (onboarding website, public catalog, "My node" dashboard, participant docs, onboarding proof).
+**Status:** Sprint 39 - advanced distributed (W2) workloads: `distributed_linreg`, a coordinated-reduction workload where workers return exact integer sufficient statistics per dataset shard and the coordinator barrier-reduces them into regression coefficients (O(1) payload per unit, signed definition, 15c rate-card price, live 1-vs-3-worker overhead proof). No protocol/message changes and no W3 work. Earlier: Sprint 38 marketplace (contributor `--offer` asks matched to prepaid demand, settlement pays the ask, network keeps the spread); Sprint 37 paid compute experiment; Sprint 36 public community network. See `docs/pricing.md`, `docs/marketplace.md`, and `docs/distributed-workloads.md`. No real money moves and no payouts are executed.
 
 ## Core loop (stable abstraction)
 

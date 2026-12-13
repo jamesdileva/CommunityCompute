@@ -47,6 +47,8 @@ DEFAULT_RATE_CARD: dict[str, int] = {
     "stats_range": 3,
     "embeddings": 10,
     "image_generate": 25,
+    # Sprint 39: coordinated reduction unit (one dataset shard's partials).
+    "distributed_linreg": 15,
 }
 
 

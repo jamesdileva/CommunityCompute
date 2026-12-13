@@ -15,6 +15,7 @@ KEY = "test-workload-key"
 def test_catalog_covers_known_workloads():
     assert set(WORKLOAD_CATALOG) == {
         "hello_compute", "stats_range", "embeddings", "image_generate",
+        "distributed_linreg",
     }
     assert definition_for("hello_compute").version == "1"
     assert definition_for("does-not-exist") is None

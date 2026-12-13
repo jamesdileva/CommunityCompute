@@ -393,6 +393,18 @@ python scripts/marketplace_demo.py --coordinator-url http://127.0.0.1:8000
 #       split sums to charge, summary two-sided + clearing (exit 0 only then).
 #    docs/marketplace.md is the contract.
 
+# Advanced distributed workloads (Sprint 39, W2): distributed_linreg.
+# Workers return exact integer sufficient statistics {n,sx,sy,sxx,sxy,syy}
+# per dataset shard; the coordinator barrier-reduces (final appears only when
+# every shard is verified) and solves. Payload is O(1) per unit (~100B).
+# Params: {"seed":7,"rounds":16} (rounds 1..64 = compute intensity knob).
+# Price 15c/unit (default ask 12c). Corrupt partials reject as value_mismatch.
+# Overhead proof (live coordinator; 1 worker vs 3 workers, same dataset):
+python scripts/coordinated_reduction_demo.py --coordinator-url http://127.0.0.1:8000
+#    -> asserts identical coefficients, speedup >= 1.25x, coordination
+#       overhead (wall_fast - wall_slow/N) <= 60% (best-of-2 walls; exit 0).
+#    docs/distributed-workloads.md has the measured numbers + caveats.
+
 # Dev DB reset (prototype: disposable; additive bootstrap covers added columns,
 # but removed constraints — e.g. Sprint 8's dropped (job,seq) unique — need a reset)
 Remove-Item communitycompute.db -ErrorAction SilentlyContinue

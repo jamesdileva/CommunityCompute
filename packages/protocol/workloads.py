@@ -77,6 +77,19 @@ WORKLOAD_CATALOG: dict[str, WorkloadDefinition] = {
                 "seed": "pattern seed (default 'cc')"},
         requirements={"gpu": True, "min_vram_mb": 2048},
     ),
+    # Sprint 39: first W2 (coordinated) workload. Each unit returns exact
+    # integer sufficient statistics for its shard; the coordinator reduces.
+    "distributed_linreg": WorkloadDefinition(
+        name="distributed_linreg",
+        version="1",
+        description="Coordinated reduction: per-shard sufficient statistics "
+                    "for distributed linear regression (exact integer partials).",
+        params={"seed": "dataset seed (default 1)",
+                "true_slope": "data-generating slope (default 3)",
+                "true_intercept": "data-generating intercept (default 7)",
+                "rounds": "hash mixing rounds per point (default 1)"},
+        requirements={"cpu_cores": 1},
+    ),
 }
 
 

@@ -32,6 +32,7 @@ from app.schemas.work import WorkAssignment, WorkResult
 from app.services import accounting, billing, credits, marketplace, reputation, scoring
 from app.services.compat import check
 from app.services.workloads import definition as workload_definition
+from app.services.workloads import distributed_linreg
 from app.services.workloads import expected as workload_expected
 from app.services.workloads import output_hash as workload_output_hash
 from app.services.workloads import signed_manifest as workload_signed_manifest
@@ -552,7 +553,24 @@ def aggregate_job(db: Session, job_id: str) -> dict | None:
     out["rejections"] = _rejection_summary(db, [u.id for u in units])
     if units and counts.get("completed", 0) == len(units):
         op = (job.params or {}).get("op", "sum")
-        if op == "sum":
+        if job.workload_type == "distributed_linreg":
+            # Sprint 39 (W2): barrier-reduce the verified partials and solve.
+            # The aggregate exists only here — every primary must be complete —
+            # which is exactly the limited synchronization the workload needs.
+            partials = []
+            for u in primaries:
+                r = db.get(Result, u.id)
+                if r and isinstance(r.value, dict):
+                    partials.append(r.value)
+            out["final"] = distributed_linreg.reduce_partials(partials)
+            sizes = [distributed_linreg.partial_bytes(p) for p in partials]
+            out["coordination"] = {
+                "units": len(partials),
+                "avg_partial_bytes": (
+                    round(sum(sizes) / len(sizes), 1) if sizes else 0
+                ),
+            }
+        elif op == "sum":
             total = 0
             for u in primaries:
                 r = db.get(Result, u.id)

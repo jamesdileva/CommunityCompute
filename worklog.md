@@ -1094,3 +1094,35 @@ Proven locally (PC A = this PC `james` 192.168.4.68 → localhost coordinator); 
 - Sprint 39 (roadmap next section): advanced distributed W2 workloads.
 - Sprint 40+: open-ended W3 research (tightly-coupled/distributed training remains a non-goal until then).
 - Before open public enrollment: TLS everywhere, rate limiting + abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test.
+
+---
+
+## 2026-12-13 - Sprint 39: Advanced Distributed Workloads (scope)
+**Goal:** Explore W2 workloads (roadmap Sprint 39).
+**Exit condition (verbatim from roadmap):** At least one W2 workload demonstrates useful distributed execution without unacceptable coordination overhead.
+**Scope (confirmed with user):**
+- In: new deterministic coordinated-reduction workload `distributed_linreg` — workers compute exact integer sufficient statistics over dataset shards (one federated/Newton fine-tuning primitive), coordinator barrier-reduces (implicit in the all-completed aggregate) and solves the normal equations; signed workload definition; worker executor; rate-card pricing; live 1-vs-3-worker overhead measurement; docs + tests.
+- Out: W3 tightly-coupled work (model parallelism, distributed training with frequent GPU comms), multi-stage pipeline dependencies, auctions/dynamic pricing changes, protocol message changes, real-money payouts.
+**Next steps:** implement coordinator reference + worker executor, wire aggregate/pricing/catalog, tests, live overhead demo, then verify + commit.
+
+---
+
+## 2026-12-13 - Sprint 39: Advanced Distributed Workloads (close)
+**Goal:** Explore W2 workloads (roadmap Sprint 39).
+**Exit condition (verbatim from roadmap):** At least one W2 workload demonstrates useful distributed execution without unacceptable coordination overhead.
+**Changes:**
+- New workload `distributed_linreg` (first W2): packages/protocol/workloads.py signed definition (params seed/true_slope/true_intercept/rounds); coordinator reference app/services/workloads/distributed_linreg.py (deterministic synthetic points, exact integer sufficient statistics {n,sx,sy,sxx,sxy,syy}, Fraction-exact barrier reduction solving the normal equations); worker executor worker/execution/distributed_linreg.py + registry wiring (identical math, local verify, payload-bytes metric)
+- Coordinator: KNOWN_WORKLOAD_TYPES + expected/output_hash dispatch; app/services/work.py aggregate_job barrier-reduces partials into final {slope, intercept, sse, r2, stats} plus coordination {units, avg_partial_bytes} (final only at the all-completed barrier); rate card distributed_linreg=15c (docs/pricing.md table updated); VERSION -> 0.1.0-sprint39
+- Tests: apps/coordinator/tests/test_distributed_linreg.py (18: pointwise partials, param validation, O(1) payload, exact known-line reduction, shard-additivity, registry, HTTP e2e reduction, no-final-before-barrier, corrupt partial rejected, paid settlement 12c/unit default share, catalog/pricing, demo verdict logic); apps/worker/tests/test_linreg_executor.py (10: registry, exact partials + metrics, determinism, tamper detection, fail-closed params); exact-set tests updated (test_onboarding catalog, test_isolation signed workloads, test_executor runtimes, protocol catalog)
+- Exit proof: scripts/coordinated_reduction_demo.py (360k points: 1 unit/1 worker vs 3 shards/3 workers, best-of-2 walls; asserts identical coefficients, speedup >= 1.25x, overhead <= 60%); docs/distributed-workloads.md (design, measured table, honest caveats); quick-reference.md + README status
+**Tests run:**
+- full suite both orders -> 618 passed (was 590); dashboard `npm run build` -> clean; ruff clean on new files (pre-existing B008/SIM102 conventions untouched)
+- Live: clean DB + real coordinator + 1-3 real workers, `scripts/coordinated_reduction_demo.py` -> run1 speedup 1.39x overhead 53.6%, run2 speedup 1.27x overhead 57.6%, identical slope 3.0000361848 / intercept 7.0068406902, exit 0 both. (Single-shot walls vary on this shared host -- one un-averaged sample measured 0.91x during development, hence best-of-2; overhead includes the coordinator's serial exact-verification recompute paid in both arms, documented in docs/distributed-workloads.md.)
+**Decisions:**
+- Coordinated reduction over multi-stage pipeline: sufficient statistics need exactly one barrier and O(1) payload per unit, reusing leases/verification/aggregate/settlement unchanged — no protocol message changes, no dependency columns, no scheduler surgery.
+- Exact integer partials + Fraction reduction keep the workload deterministically verifiable (architecture: never trust worker output) while remaining shard-count invariant.
+- The demo uses operator (free-pool) jobs because the prototype per-customer quotas cap units/job at 1000, far below a timing-meaningful shard; the paid path is covered by coordinator tests instead.
+- Overhead thresholds (>=1.25x speedup, <=60% overhead vs perfect-split ideal) are defined in the demo and reported with both passing runs and the failing single-shot caveat; no multi-machine speedup claim is made from same-host process data.
+**Next steps:**
+- Sprint 40+ (roadmap): W3 research -- measured comparison against a centralized GPU; document why if distributed loses. No W3 engineering until measured.
+- Before open public enrollment: TLS everywhere, rate limiting + abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test.

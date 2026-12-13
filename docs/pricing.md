@@ -37,6 +37,7 @@ job at submit time (later rate changes never re-price accepted work).
 | `stats_range`    |            3 |
 | `embeddings`     |           10 |
 | `image_generate` |           25 |
+| `distributed_linreg` |       15 |
 
 The default network fee is **20%**, so a 5-cent unit pays the contributor
 **4 cents** and the network **1 cent**. Both shares always sum to the unit

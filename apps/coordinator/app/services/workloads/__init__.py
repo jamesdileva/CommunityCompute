@@ -5,7 +5,13 @@ trusts worker output (architecture §18). Workload-specific math lives
 behind this registry so the verification path stays generic.
 """
 
-from app.services.workloads import embeddings, hello_compute, image_generate, stats_range
+from app.services.workloads import (
+    distributed_linreg,
+    embeddings,
+    hello_compute,
+    image_generate,
+    stats_range,
+)
 from packages.protocol.workloads import (
     WorkloadDefinition,
     definition_for,
@@ -17,8 +23,10 @@ from packages.protocol.workloads import (
 # anything else is rejected before it can reach a worker.
 # Sprint 33 adds image_generate: the first GPU-gated type, so a mixed fleet
 # can run different workload types on different hardware classes at once.
+# Sprint 39 adds distributed_linreg: the first W2 coordinated type.
 KNOWN_WORKLOAD_TYPES = frozenset(
-    {"hello_compute", "stats_range", "embeddings", "image_generate"}
+    {"hello_compute", "stats_range", "embeddings", "image_generate",
+     "distributed_linreg"}
 )
 
 
@@ -59,17 +67,21 @@ def expected(workload_type: str, op: str, range_start: int, range_end: int,
     if workload_type == "image_generate":
         size, seed = image_generate.normalize_params(params)
         return image_generate.compute(range_start, range_end, size, seed)
+    if workload_type == "distributed_linreg":
+        return distributed_linreg.compute_range(range_start, range_end, params)
     raise ValueError(f"unknown workload type {workload_type!r}")
 
 
 def output_hash(workload_type: str, op: str, value: object, params: dict | None = None) -> str:
     if workload_type == "hello_compute":
         return hello_compute.output_hash(op, value)
-    if workload_type in ("stats_range", "embeddings", "image_generate"):
+    if workload_type in ("stats_range", "embeddings", "image_generate",
+                         "distributed_linreg"):
         module = {
             "stats_range": stats_range,
             "embeddings": embeddings,
             "image_generate": image_generate,
+            "distributed_linreg": distributed_linreg,
         }[workload_type]
         return module.output_hash(value)
     raise ValueError(f"unknown workload type {workload_type!r}")

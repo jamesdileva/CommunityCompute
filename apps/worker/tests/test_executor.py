@@ -204,11 +204,15 @@ def test_registry_dispatch_and_miss():
     from worker.execution.image_generate import ImageGenerateExecutor
 
     assert isinstance(executor_for("image_generate"), ImageGenerateExecutor)
+    from worker.execution.distributed_linreg import DistributedLinregExecutor
+
+    assert isinstance(executor_for("distributed_linreg"), DistributedLinregExecutor)
     assert executor_for("nope") is None
     assert sorted(supported_runtimes()) == [
-        "embeddings", "hello_compute", "image_generate", "stats_range",
+        "distributed_linreg", "embeddings", "hello_compute", "image_generate",
+        "stats_range",
     ]
-    assert len(list_executors()) == 4
+    assert len(list_executors()) == 5
 
 
 def test_unknown_workload_fails_closed():
