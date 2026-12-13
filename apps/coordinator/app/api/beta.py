@@ -9,6 +9,7 @@
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
+from app.api.deps import require_operator
 from app.api.health import VERSION
 from app.config import get_settings
 from app.db import get_db
@@ -28,7 +29,7 @@ def beta_readiness(request: Request) -> dict:
     )
 
 
-@router.post("/beta/prune")
+@router.post("/beta/prune", dependencies=[Depends(require_operator)])
 def beta_prune(
     telemetry_days: int | None = None,
     work_days: int | None = None,

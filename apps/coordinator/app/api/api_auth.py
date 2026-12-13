@@ -17,15 +17,16 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.api.deps import require_operator
 from app.db import get_db
 from app.models.auth import EnrollmentToken
 from app.schemas.auth import (
     CredentialOut,
-    EnrollRequest,
-    EnrollResponse,
     EnrollmentTokenCreate,
     EnrollmentTokenInfo,
     EnrollmentTokenOut,
+    EnrollRequest,
+    EnrollResponse,
     RevokeResponse,
     RotateResponse,
     new_worker_id,
@@ -37,7 +38,7 @@ log = logging.getLogger("coordinator")
 router = APIRouter()
 
 
-@router.post("/auth/enrollment-tokens", response_model=EnrollmentTokenOut, status_code=201)
+@router.post("/auth/enrollment-tokens", response_model=EnrollmentTokenOut, status_code=201, dependencies=[Depends(require_operator)])
 def create_enrollment_token(
     payload: EnrollmentTokenCreate, db: Session = Depends(get_db)
 ) -> EnrollmentTokenOut:
@@ -49,7 +50,7 @@ def create_enrollment_token(
                               expires_at=row.expires_at.isoformat() if row.expires_at else None)
 
 
-@router.get("/auth/enrollment-tokens", response_model=list[EnrollmentTokenInfo])
+@router.get("/auth/enrollment-tokens", response_model=list[EnrollmentTokenInfo], dependencies=[Depends(require_operator)])
 def list_enrollment_tokens(db: Session = Depends(get_db)) -> list[EnrollmentTokenInfo]:
     rows = db.query(EnrollmentToken).order_by(EnrollmentToken.created_at.desc()).all()
     return [
@@ -77,7 +78,7 @@ def enroll_worker(payload: EnrollRequest, db: Session = Depends(get_db)) -> Enro
     return EnrollResponse(worker_id=worker_id, token=raw_credential, status="enrolled")
 
 
-@router.post("/workers/{worker_id}/rotate-credential", response_model=RotateResponse)
+@router.post("/workers/{worker_id}/rotate-credential", response_model=RotateResponse, dependencies=[Depends(require_operator)])
 def rotate_credential(worker_id: str, db: Session = Depends(get_db)) -> RotateResponse:
     """Issue a fresh credential; the previous one is revoked immediately."""
     ok, reason, raw = auth_service.rotate_credential(db, worker_id)
@@ -87,7 +88,7 @@ def rotate_credential(worker_id: str, db: Session = Depends(get_db)) -> RotateRe
     return RotateResponse(worker_id=worker_id, token=raw or "", status="rotated")
 
 
-@router.post("/workers/{worker_id}/revoke", response_model=RevokeResponse)
+@router.post("/workers/{worker_id}/revoke", response_model=RevokeResponse, dependencies=[Depends(require_operator)])
 def revoke_worker_credentials(worker_id: str, db: Session = Depends(get_db)) -> RevokeResponse:
     """Revoke every credential for this worker (exit: a revoked worker loses access)."""
     ok, reason, count = auth_service.revoke_worker(db, worker_id)
@@ -97,12 +98,12 @@ def revoke_worker_credentials(worker_id: str, db: Session = Depends(get_db)) -> 
     return RevokeResponse(worker_id=worker_id, revoked=count, status="revoked")
 
 
-@router.get("/workers/{worker_id}/credentials", response_model=list[CredentialOut])
+@router.get("/workers/{worker_id}/credentials", response_model=list[CredentialOut], dependencies=[Depends(require_operator)])
 def list_worker_credentials(worker_id: str, db: Session = Depends(get_db)) -> list[CredentialOut]:
     """Non-secret credential view (no hashes) — operator/dashboard auditing."""
     return [CredentialOut(**r) for r in auth_service.list_credentials(db, worker_id)]
 
 
-@router.get("/auth/credentials", response_model=list[CredentialOut])
+@router.get("/auth/credentials", response_model=list[CredentialOut], dependencies=[Depends(require_operator)])
 def list_all_credentials(db: Session = Depends(get_db)) -> list[CredentialOut]:
     return [CredentialOut(**r) for r in auth_service.list_credentials(db)]

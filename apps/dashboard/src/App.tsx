@@ -3,12 +3,16 @@ import ContributorView from "./components/ContributorView";
 import MarketplaceView from "./components/MarketplaceView";
 import MyNodeView from "./components/MyNodeView";
 import NetworkView from "./components/NetworkView";
+import { OPERATOR_TOKEN_KEY } from "./services/api";
 
 type Tab = "mynode" | "workers" | "network" | "marketplace";
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("mynode");
   const [tick, setTick] = useState(0);
+  const [operatorToken, setOperatorToken] = useState(
+    () => localStorage.getItem(OPERATOR_TOKEN_KEY) ?? "",
+  );
 
   useEffect(() => {
     const timer = setInterval(() => setTick((t) => t + 1), 5000);
@@ -30,7 +34,19 @@ export default function App() {
         </button>{" "}
         <button disabled={tab === "marketplace"} onClick={() => setTab("marketplace")}>
           Marketplace
-        </button>
+        </button>{" "}
+        <input
+          type="password"
+          placeholder="operator token (if required)"
+          value={operatorToken}
+          onChange={(e) => {
+            const value = e.target.value;
+            setOperatorToken(value);
+            if (value) localStorage.setItem(OPERATOR_TOKEN_KEY, value);
+            else localStorage.removeItem(OPERATOR_TOKEN_KEY);
+          }}
+          style={{ marginLeft: 12 }}
+        />
       </nav>
       <hr />
       {tab === "mynode" && <MyNodeView refreshTick={tick} />}

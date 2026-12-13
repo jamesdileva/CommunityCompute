@@ -118,16 +118,26 @@ def build_readiness(
             ["docs/privacy.md"],
         ),
         _check(
-            "abuse_controls", PARTIAL,
-            "Version gate, per-worker lease cap, customer quotas, and duplicate "
-            "verification exist; no API rate limiting or automated abuse "
-            "detection yet.",
+            "abuse_controls", PRESENT,
+            "Version gate, per-worker lease cap, customer quotas, duplicate "
+            "verification, token-bucket rate limiting, and auth-failure "
+            "source blocks (Sprints 26/30/42).",
             [
                 f"MIN_WORKER_VERSION={settings.min_worker_version or '(off)'}",
                 f"MAX_LEASES_PER_WORKER={settings.max_leases_per_worker}",
                 "customer quotas (Sprint 30)",
                 "duplicate verification (Sprint 8)",
+                "rate limiting + abuse blocks (Sprint 42)",
             ],
+        ),
+        _check(
+            "operator_auth",
+            PRESENT if getattr(settings, "operator_token", "") else PARTIAL,
+            "Operator endpoints require the OPERATOR_TOKEN bearer when set "
+            "(Sprint 43); unset is prototype dev mode with a startup warning "
+            "on non-loopback binds.",
+            ["OPERATOR_TOKEN", "app/api/deps.py: require_operator",
+             "docs/operator-auth.md"],
         ),
         _check(
             "worker_auto_update", PARTIAL,

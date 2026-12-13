@@ -187,6 +187,7 @@ def test_readiness_checklist_and_decision(client):
     items = {c["item"]: c for c in body["checklist"]}
     assert set(items) == {
         "security_review", "sandboxing_review", "privacy_review", "abuse_controls",
+        "operator_auth",
         "worker_auto_update", "credential_revocation", "monitoring",
         "incident_handling", "terms_privacy", "data_retention", "customer_isolation",
     }

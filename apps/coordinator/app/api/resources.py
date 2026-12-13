@@ -5,11 +5,11 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.api.deps import authenticate, require_operator
 from app.db import get_db
 from app.models.sample import ResourceSample
 from app.models.worker import Worker
 from app.schemas.sample import ResourceReport, SampleOut
-from app.api.deps import authenticate
 
 router = APIRouter()
 
@@ -34,7 +34,7 @@ def report_resources(
     return sample
 
 
-@router.get("/workers/{worker_id}/resources", response_model=list[SampleOut])
+@router.get("/workers/{worker_id}/resources", response_model=list[SampleOut], dependencies=[Depends(require_operator)])
 def list_resources(
     worker_id: str, limit: int = 50, db: Session = Depends(get_db)
 ) -> list[SampleOut]:

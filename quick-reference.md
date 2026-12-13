@@ -439,6 +439,15 @@ python scripts/rate_limit_demo.py
 #       escalation blocks the source (health included).
 #    docs/rate-limiting.md is the contract. Readiness rate_limiting derived.
 
+# Operator-endpoint auth (Sprint 43): OPERATOR_TOKEN bearer on operator routes.
+# Set OPERATOR_TOKEN -> mint/list/rotate/revoke, customer admin, operator jobs,
+# network/billing/accounting reads, prune, pause/resume all 401 without it.
+# Unset = dev mode (startup warns off-loopback). Dashboard: header token field
+# (localStorage cc_operator_token). Public: /health, /workloads, readiness.
+python scripts/operator_auth_demo.py
+#    -> exit 0 only when: no-token 401, wrong-token 401, correct 200, /health open.
+#    docs/operator-auth.md is the contract. Readiness operator_auth derived.
+
 # Dev DB reset (prototype: disposable; additive bootstrap covers added columns,
 # but removed constraints — e.g. Sprint 8's dropped (job,seq) unique — need a reset)
 Remove-Item communitycompute.db -ErrorAction SilentlyContinue

@@ -7,7 +7,7 @@ offer publishing is worker-facing and therefore bearer-bound when auth is on.
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import authenticate
+from app.api.deps import authenticate, require_operator
 from app.db import get_db
 from app.schemas.marketplace import MarketplaceSummary, OfferOut, OfferRequest
 from app.services import marketplace
@@ -26,7 +26,7 @@ def _offer_dict(row) -> dict:
     }
 
 
-@router.get("/marketplace/summary", response_model=MarketplaceSummary)
+@router.get("/marketplace/summary", response_model=MarketplaceSummary, dependencies=[Depends(require_operator)])
 def get_summary(db: Session = Depends(get_db)) -> dict:
     """Supply asks, demand, settlement, and whether the two sides clear."""
     return marketplace.summary(db)

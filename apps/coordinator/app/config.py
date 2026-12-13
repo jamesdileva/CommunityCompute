@@ -112,6 +112,10 @@ class Settings(BaseSettings):
     rate_limit_auth_max_failures: int = 20
     rate_limit_auth_window_seconds: int = 300
     rate_limit_auth_block_seconds: int = 900
+    # Sprint 43 (operator-endpoint auth): when set, operator endpoints require
+    # `Authorization: Bearer <OPERATOR_TOKEN>`. Empty keeps the prototype dev
+    # mode (unauthenticated operator views; startup warns on non-loopback).
+    operator_token: str = ""
 
 
 @lru_cache

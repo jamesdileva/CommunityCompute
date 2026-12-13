@@ -17,6 +17,7 @@ against either the path param or the body's `worker_id`.
 """
 
 import hashlib
+import hmac
 import json
 import math
 
@@ -179,3 +180,19 @@ def authenticate(request: Request, db: Session = Depends(get_db)) -> str | None:
     if target and credential.worker_id != str(target):
         raise _unauthorized("token does not match this worker")
     return credential.worker_id
+
+
+def require_operator(request: Request) -> str | None:
+    """Operator-endpoint gate (Sprint 43).
+
+    When OPERATOR_TOKEN is set, the request must carry it as a Bearer token
+    (constant-time compare; 401 otherwise). When unset, returns None —
+    the prototype dev mode (startup warns on non-loopback binds).
+    """
+    configured = get_settings().operator_token
+    if not configured:
+        return None
+    presented = extract_bearer(request) or ""
+    if not presented or not hmac.compare_digest(presented, configured):
+        raise _unauthorized("operator authentication required")
+    return "operator"

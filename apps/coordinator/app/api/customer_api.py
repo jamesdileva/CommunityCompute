@@ -23,7 +23,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import extract_bearer
+from app.api.deps import extract_bearer, require_operator
 from app.config import get_settings
 from app.db import get_db
 from app.models.customer import Customer
@@ -81,7 +81,7 @@ def require_customer(request: Request, db: Session = Depends(get_db)) -> Custome
 # ---- operator: customer + key management -------------------------------------
 
 
-@router.post("/customers", response_model=CustomerCreated, status_code=201)
+@router.post("/customers", response_model=CustomerCreated, status_code=201, dependencies=[Depends(require_operator)])
 def create_customer(
     payload: CustomerCreate, db: Session = Depends(get_db)
 ) -> CustomerCreated:
@@ -91,23 +91,23 @@ def create_customer(
     return CustomerCreated(id=customer.id, name=customer.name, api_key=raw)
 
 
-@router.get("/customers", response_model=list[CustomerOut])
+@router.get("/customers", response_model=list[CustomerOut], dependencies=[Depends(require_operator)])
 def list_customers(db: Session = Depends(get_db)) -> list[CustomerOut]:
     return [CustomerOut(**row) for row in customer_service.list_customers(db)]
 
 
-@router.get("/keys", response_model=list[CustomerKeyOut])
+@router.get("/keys", response_model=list[CustomerKeyOut], dependencies=[Depends(require_operator)])
 def list_keys(db: Session = Depends(get_db)) -> list[CustomerKeyOut]:
     """Non-secret view of every API key (prefixes only, never hashes)."""
     return [CustomerKeyOut(**row) for row in customer_service.list_keys(db)]
 
 
-@router.get("/customers/{customer_id}/keys", response_model=list[CustomerKeyOut])
+@router.get("/customers/{customer_id}/keys", response_model=list[CustomerKeyOut], dependencies=[Depends(require_operator)])
 def list_customer_keys(customer_id: str, db: Session = Depends(get_db)) -> list[CustomerKeyOut]:
     return [CustomerKeyOut(**row) for row in customer_service.list_keys(db, customer_id)]
 
 
-@router.post("/customers/{customer_id}/rotate-key", response_model=RotateKeyResponse)
+@router.post("/customers/{customer_id}/rotate-key", response_model=RotateKeyResponse, dependencies=[Depends(require_operator)])
 def rotate_key(customer_id: str, db: Session = Depends(get_db)) -> RotateKeyResponse:
     """Issue a fresh key; the previous one is revoked immediately."""
     ok, reason, raw = customer_service.rotate_key(db, customer_id)
@@ -117,7 +117,7 @@ def rotate_key(customer_id: str, db: Session = Depends(get_db)) -> RotateKeyResp
     return RotateKeyResponse(customer_id=customer_id, api_key=raw or "", status="rotated")
 
 
-@router.post("/customers/{customer_id}/revoke", response_model=RevokeCustomerResponse)
+@router.post("/customers/{customer_id}/revoke", response_model=RevokeCustomerResponse, dependencies=[Depends(require_operator)])
 def revoke_customer(customer_id: str, db: Session = Depends(get_db)) -> RevokeCustomerResponse:
     """Revoke every active key for a customer."""
     ok, reason, count = customer_service.revoke_customer(db, customer_id)

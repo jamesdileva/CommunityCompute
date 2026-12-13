@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.deps import authenticate
+from app.api.deps import authenticate, require_operator
 from app.config import get_settings
 from app.db import get_db
 from app.models.capability import WorkerCapability
@@ -54,7 +54,7 @@ def register_worker(
     return worker
 
 
-@router.get("", response_model=list[WorkerOut])
+@router.get("", response_model=list[WorkerOut], dependencies=[Depends(require_operator)])
 def list_workers(db: Session = Depends(get_db)) -> list[WorkerOut]:
     """All workers: derived online/offline + latest profiles and resources."""
     timeout = get_settings().heartbeat_timeout_seconds
@@ -63,7 +63,7 @@ def list_workers(db: Session = Depends(get_db)) -> list[WorkerOut]:
     return [_to_out(w, effective_status(w, timeout), caps.get(w.id)) for w in workers]
 
 
-@router.get("/{worker_id}", response_model=WorkerOut)
+@router.get("/{worker_id}", response_model=WorkerOut, dependencies=[Depends(require_operator)])
 def get_worker(worker_id: str, db: Session = Depends(get_db)) -> WorkerOut:
     worker = db.get(Worker, worker_id)
     if worker is None:
@@ -73,7 +73,7 @@ def get_worker(worker_id: str, db: Session = Depends(get_db)) -> WorkerOut:
     return _to_out(worker, effective_status(worker, timeout), cap.profile if cap else None)
 
 
-@router.post("/{worker_id}/pause", response_model=WorkerOut)
+@router.post("/{worker_id}/pause", response_model=WorkerOut, dependencies=[Depends(require_operator)])
 def pause_worker(worker_id: str, db: Session = Depends(get_db)) -> WorkerOut:
     """Operator pause (Sprint 16): claims stop until resumed. Heartbeats never clear it."""
     worker = db.get(Worker, worker_id)
@@ -89,7 +89,7 @@ def pause_worker(worker_id: str, db: Session = Depends(get_db)) -> WorkerOut:
     return _to_out(worker, effective_status(worker, timeout), cap.profile if cap else None)
 
 
-@router.post("/{worker_id}/resume", response_model=WorkerOut)
+@router.post("/{worker_id}/resume", response_model=WorkerOut, dependencies=[Depends(require_operator)])
 def resume_worker(worker_id: str, db: Session = Depends(get_db)) -> WorkerOut:
     worker = db.get(Worker, worker_id)
     if worker is None:
@@ -134,7 +134,7 @@ def report_capabilities(
     return payload
 
 
-@router.get("/{worker_id}/reputation")
+@router.get("/{worker_id}/reputation", dependencies=[Depends(require_operator)])
 def worker_reputation(worker_id: str, db: Session = Depends(get_db)) -> dict:
     """Reliability score + counts + recent conduct history (Sprint 23).
 
@@ -148,7 +148,7 @@ def worker_reputation(worker_id: str, db: Session = Depends(get_db)) -> dict:
         raise HTTPException(status_code=404, detail={"error": "unknown worker"})
 
 
-@router.get("/{worker_id}/accounting")
+@router.get("/{worker_id}/accounting", dependencies=[Depends(require_operator)])
 def worker_accounting(worker_id: str, db: Session = Depends(get_db)) -> dict:
     """Per-worker accounting rollup (Sprint 27): contribution + availability.
 
@@ -163,7 +163,7 @@ def worker_accounting(worker_id: str, db: Session = Depends(get_db)) -> dict:
         raise HTTPException(status_code=404, detail={"error": "unknown worker"})
 
 
-@router.get("/{worker_id}/credits")
+@router.get("/{worker_id}/credits", dependencies=[Depends(require_operator)])
 def worker_credits(worker_id: str, db: Session = Depends(get_db)) -> dict:
     """Credit balance + earned/spent split (Sprint 28)."""
     from app.services import credits
@@ -173,7 +173,7 @@ def worker_credits(worker_id: str, db: Session = Depends(get_db)) -> dict:
     return credits.totals(db, worker_id)
 
 
-@router.get("/{worker_id}/earnings")
+@router.get("/{worker_id}/earnings", dependencies=[Depends(require_operator)])
 def worker_earnings(worker_id: str, db: Session = Depends(get_db)) -> dict:
     """Paid-work compensation for this contributor (Sprint 37)."""
     from app.services import billing

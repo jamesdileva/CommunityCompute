@@ -2,7 +2,7 @@
 
 > Community-powered distributed compute network that turns idle consumer PCs into a pool of AI/compute workers.
 
-**Status:** Sprint 42 - rate limiting + abuse detection (hardening sequence): token-bucket limiter in middleware (global per-IP, per-worker, per-customer buckets; 429 + `Retry-After`), repeated-auth-failure source blocks, operator `GET /abuse/summary` counters, and readiness `rate_limiting` derived from config. Live hammer proof in `scripts/rate_limit_demo.py`; contract in `docs/rate-limiting.md`. Earlier: Sprint 41 TLS fail-closed serving; Sprint 40 W3 measured research. No real money moves and no payouts are executed.
+**Status:** Sprint 43 - operator-endpoint authentication (hardening sequence): when `OPERATOR_TOKEN` is set, operator routes (enrollment/customer/credential admin, operator jobs, network/billing/accounting reads, prune, pause/resume, summaries) require `Authorization: Bearer <token>` (401 otherwise); unset keeps the prototype dev mode with a startup warning on non-loopback binds. Dashboard stores/sends the token; readiness gains a derived `operator_auth` check. Public/worker/customer surfaces unchanged. Live proof in `scripts/operator_auth_demo.py`; contract in `docs/operator-auth.md`. Earlier: Sprint 42 rate limiting + abuse detection; Sprint 41 TLS fail-closed serving. No real money moves and no payouts are executed.
 
 ## Core loop (stable abstraction)
 

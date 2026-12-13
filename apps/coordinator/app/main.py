@@ -8,7 +8,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -19,7 +19,7 @@ from app.api.beta import router as beta_router
 from app.api.billing import router as billing_router
 from app.api.catalog import router as catalog_router
 from app.api.customer_api import router as customer_api_router
-from app.api.deps import CaptureBodyMiddleware, RateLimitMiddleware
+from app.api.deps import CaptureBodyMiddleware, RateLimitMiddleware, require_operator
 from app.api.economics import router as economics_router
 from app.api.health import VERSION
 from app.api.health import router as health_router
@@ -51,6 +51,15 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         raise RuntimeError(tls_error)
     init_db()
     log.info("coordinator up db=%s", settings.database_url)
+    if not settings.operator_token:
+        from app.config import is_loopback_host
+
+        if not is_loopback_host(settings.coordinator_host):
+            log.warning(
+                "OPERATOR_TOKEN is unset: operator endpoints are "
+                "UNAUTHENTICATED on a non-loopback bind (dev mode). Set "
+                "OPERATOR_TOKEN before any non-trusted deployment."
+            )
     if settings.workload_signing_key == DEV_SIGNING_KEY:
         log.warning(
             "WORKLOAD_SIGNING_KEY is the dev default: assignments are sealed "
@@ -66,15 +75,15 @@ app.add_middleware(RateLimitMiddleware)  # Sprint 42: token buckets + abuse bloc
 app.include_router(health_router)
 app.include_router(workers_router)
 app.include_router(heartbeats_router)
-app.include_router(jobs_router)
+app.include_router(jobs_router, dependencies=[Depends(require_operator)])
 app.include_router(work_router)
 app.include_router(resources_router)
-app.include_router(network_router)
-app.include_router(economics_router)
+app.include_router(network_router, dependencies=[Depends(require_operator)])
+app.include_router(economics_router, dependencies=[Depends(require_operator)])
 app.include_router(beta_router)
 app.include_router(catalog_router)
-app.include_router(billing_router)
-app.include_router(abuse_router)
+app.include_router(billing_router, dependencies=[Depends(require_operator)])
+app.include_router(abuse_router, dependencies=[Depends(require_operator)])
 app.include_router(marketplace_router)
 app.include_router(ws_router)
 app.include_router(auth_router)

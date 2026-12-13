@@ -1221,6 +1221,37 @@ Proven locally (PC A = this PC `james` 192.168.4.68 → localhost coordinator); 
 - In-process limiter is documented as a single-coordinator prototype limit; a shared store is only warranted if the deployment stops being single-process.
 **Next steps (hardening sequence, one at a time):**
 - Next: operator-endpoint authentication (operator views are still unauthenticated in the prototype).
+
+---
+
+## 2026-12-13 - Sprint 43: Operator-Endpoint Authentication (scope)
+**Goal:** Close the "operator endpoints unauthenticated" hardening gap (hardening sequence, one item at a time).
+**Scope (confirmed with user):**
+- In: `OPERATOR_TOKEN` bearer required when set (constant-time compare) on operator endpoints: enrollment-token mint/list, credential list/rotate/revoke, customer mint/key-admin, operator job submit + job/network/accounting/credits reads, billing operator views, marketplace + abuse summaries, worker pause/resume + operator worker reads, beta prune, economics report. Unset = prototype dev mode with a loud startup warning on non-loopback binds. Dashboard stores/sends the token (localStorage + Authorization header). Readiness gains a derived `operator_auth` check. Public-by-design surfaces unchanged: `/health`, `/workloads`, `/beta/readiness`, worker enroll/claim/result (own bearer), customer `/api/v1` (own keys).
+- Out: per-operator accounts/roles/passwords, operator auth for worker/customer trust domains (already authenticated), remaining hardening items (network-isolated real workloads, Linux sandbox parity, cross-network test).
+**Next steps:** implement dependency + wire routes, dashboard token field, tests, live demo, docs, verify + commit.
+
+---
+
+## 2026-12-13 - Sprint 43: Operator-Endpoint Authentication (close)
+**Goal:** Close the "operator endpoints unauthenticated" hardening gap.
+**Changes:**
+- Auth: OPERATOR_TOKEN setting (env/.env, never committed); app/api/deps.py `require_operator` dependency (constant-time bearer compare when set, 401 envelope otherwise; unset = prototype dev mode). Startup warns loudly when unset on a non-loopback bind (app/main.py lifespan)
+- Wiring: whole-router dependencies for jobs/network/economics/billing/abuse routers in app/main.py; per-endpoint dependencies in api_auth (enrollment-token mint/list, credential list/rotate/revoke), beta (prune only), customer_api operator section (customer mint, key list/rotate/revoke), workers (list/detail/pause/resume/reputation/accounting/credits/earnings), heartbeats + resources reads, marketplace summary. Public-by-design unchanged: /health, /workloads, /beta/readiness, /auth/enroll, worker routes (own bearer), customer /api/v1 (own keys)
+- Readiness: derived `operator_auth` checklist item (present when token set, partial in dev mode); abuse_controls upgraded to present with rate limiting in evidence; exact-set test updated
+- Dashboard: operator-token password field in the header (localStorage `cc_operator_token`); api.ts sends `Authorization: Bearer …` on all dashboard calls when stored
+- Docs/config: docs/operator-auth.md (covered surfaces, behaviour table, dashboard), .env.example OPERATOR_TOKEN, quick-reference.md section, README status, VERSION -> 0.1.0-sprint43
+- Tests: apps/coordinator/tests/test_operator_auth.py (8: unset-open, 401 no/wrong + 200 correct on network summary, enrollment+customer mint gating, pause+prune gating, public surfaces open, customer surface uses own key, readiness derivation, demo verdict); exit proof scripts/operator_auth_demo.py (throwaway coordinator with token: 401/401/200/public-open)
+**Tests run:**
+- full suite both orders -> 664 passed (was 656); dashboard `npm run build` -> clean; ruff clean on new files (pre-existing B008 convention untouched)
+- Live: `python scripts/operator_auth_demo.py` twice -> no-token=401 wrong=401 correct=200 public=200, exit 0 both runs
+**Decisions:**
+- Required-when-set (Sprint 20 AUTH_ENABLED pattern) instead of always-required: existing dev/test flows are untouched, but any real deployment sets the token and the startup warning makes the unset case visible; readiness reports partial vs present honestly.
+- Single shared bearer secret (constant-time compare) over an accounts/roles system: one operator principal exists in the prototype; per-operator identity is a product decision deferred with the account system.
+- Wrong operator tokens feed the Sprint 42 abuse counter like any 401 -- token probing escalates to a source block automatically.
+**Next steps (hardening sequence, one at a time):**
+- Next: network-isolated real workloads (sandboxed AI runtimes; currently deterministic stubs only).
+- Then: Linux sandbox parity, cross-network contributor test. Worker auto-update remains check-only. Public enrollment stays NO-GO until all readiness blockers are met (see GET /beta/readiness).
 - Then: network-isolated real workloads, Linux sandbox parity, cross-network contributor test. Public enrollment stays NO-GO until all blockers are met (see GET /beta/readiness).
 - Then: operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test. Public enrollment stays NO-GO until all blockers are met (see GET /beta/readiness).
 - Before open public enrollment: TLS everywhere, rate limiting + abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test.

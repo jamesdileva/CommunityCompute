@@ -10,11 +10,11 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.deps import authenticate
+from app.api.deps import authenticate, require_operator
 from app.db import get_db
 from app.models.heartbeat import WorkerHeartbeat
 from app.models.worker import Worker
-from app.schemas.heartbeat import Availability, Heartbeat, HeartbeatResponse
+from app.schemas.heartbeat import Heartbeat, HeartbeatResponse
 
 log = logging.getLogger("coordinator")
 
@@ -77,7 +77,7 @@ def _status_from_availability(availability) -> str:
     return "online" if availability.available else "throttled"
 
 
-@router.get("/workers/{worker_id}/heartbeats")
+@router.get("/workers/{worker_id}/heartbeats", dependencies=[Depends(require_operator)])
 def list_heartbeats(worker_id: str, limit: int = 50, db: Session = Depends(get_db)) -> list[dict]:
     """Recent heartbeat log (newest first). Diagnostics/dashboard precursor."""
     rows = (

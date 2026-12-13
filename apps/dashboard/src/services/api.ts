@@ -2,8 +2,15 @@
 
 import type { JobStatus, MarketplaceSummary, NetworkCapacity, NetworkSummary, Worker, WorkerAccounting, WorkerCredits, WorkerEarnings, WorkerReputation, WorkerStats, WorkUnit } from "../types";
 
+export const OPERATOR_TOKEN_KEY = "cc_operator_token";
+
+function authHeaders(): Record<string, string> {
+  const token = localStorage.getItem(OPERATOR_TOKEN_KEY);
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 async function get<T>(path: string): Promise<T> {
-  const resp = await fetch(path);
+  const resp = await fetch(path, { headers: authHeaders() });
   if (!resp.ok) {
     throw new Error(`${resp.status} ${path}`);
   }
@@ -11,7 +18,7 @@ async function get<T>(path: string): Promise<T> {
 }
 
 async function post<T>(path: string): Promise<T> {
-  const resp = await fetch(path, { method: "POST" });
+  const resp = await fetch(path, { method: "POST", headers: authHeaders() });
   if (!resp.ok) {
     throw new Error(`${resp.status} ${path}`);
   }
