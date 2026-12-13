@@ -372,6 +372,27 @@ python scripts/paid_compute_demo.py --coordinator-url http://127.0.0.1:8000
 #       network, both > 0, and balance == top-up - charged (exit 0 only then).
 #    docs/pricing.md is the contract.
 
+# Marketplace (Sprint 38): contributor asking prices matched to prepaid demand.
+# Settlement still simulated money; the ask splits the already-charged price.
+# 1. contributor publishes asks (repeatable; omitted = default Sprint 37 share):
+#    worker --loop --offer hello_compute=3 --offer image_generate=20
+#    PUT    /workers/{id}/offers                    {"workload_type":"hello_compute","min_price_cents":3}
+#    GET    /workers/{id}/offers                    -> explicit asks
+#    DELETE /workers/{id}/offers/hello_compute      -> revert to default share
+# 2. matching: paid originals lease only when ask <= the job's frozen unit
+#    price (accepted ask frozen on the unit at claim); free/operator jobs and
+#    duplicate verifications are ungated. Settlement: contributor += ask,
+#    network += price - ask.
+# 3. views:
+#    GET /marketplace/summary   -> two_sided/market_clears, supply, demand, settlement
+#    GET /api/v1/marketplace    (Bearer) -> prices, suppliers, own balance/open jobs
+#    dashboard "Marketplace" tab shows the operator summary.
+# 4. exit proof (live coordinator + real worker --offer):
+python scripts/marketplace_demo.py --coordinator-url http://127.0.0.1:8000
+#    -> overpriced ask skipped -> worker at ask executes -> asserts paid-at-ask,
+#       split sums to charge, summary two-sided + clearing (exit 0 only then).
+#    docs/marketplace.md is the contract.
+
 # Dev DB reset (prototype: disposable; additive bootstrap covers added columns,
 # but removed constraints — e.g. Sprint 8's dropped (job,seq) unique — need a reset)
 Remove-Item communitycompute.db -ErrorAction SilentlyContinue

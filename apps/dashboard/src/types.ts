@@ -143,3 +143,40 @@ export interface WorkerEarnings {
   balance_cents: number;
   entries: EarningsEntry[];
 }
+
+export interface MarketplaceSupply {
+  workload_type: string;
+  demand_price_cents: number;
+  default_ask_cents: number;
+  suppliers: number;
+  explicit_offers: number;
+  lowest_ask_cents: number | null;
+  highest_ask_cents: number | null;
+}
+
+export interface MarketplaceDemand {
+  jobs: number;
+  by_status: Record<string, number>;
+  paid_jobs: number;
+  queued_paid_units: number;
+  queued_by_workload: Record<string, number>;
+}
+
+export interface MarketplaceSettlement {
+  charged_cents: number;
+  contributor_cents: number;
+  network_cents: number;
+  unallocated_cents: number;
+}
+
+export interface MarketplaceSummary {
+  two_sided: boolean;
+  market_clears: boolean;
+  currency: string;
+  network_fee_percent: number;
+  workers_online: number;
+  workers_total: number;
+  supply: MarketplaceSupply[];
+  demand: MarketplaceDemand;
+  settlement: MarketplaceSettlement;
+}

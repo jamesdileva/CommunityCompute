@@ -48,10 +48,12 @@ from app.schemas.customer import (
     WorkloadManifestOut,
 )
 from app.schemas.job import JobCreate, JobStatusOut, WorkUnitOut
+from app.schemas.marketplace import CustomerMarketplace
 from app.services import billing as billing_service
 from app.services import customers as customer_service
 from app.services import isolation, quotas
 from app.services import jobs as job_service
+from app.services import marketplace as marketplace_service
 from app.services import work as work_service
 from app.services import workloads as workload_service
 from app.services.billing import InsufficientFunds, InvalidAmount, PaymentFailed
@@ -186,6 +188,17 @@ def billing_topup(
         status=payment.status,
         balance_cents=balance,
     )
+
+
+# ---- customer: marketplace ---------------------------------------------------
+
+
+@router.get("/marketplace", response_model=CustomerMarketplace)
+def customer_marketplace(
+    customer: Customer = Depends(require_customer), db: Session = Depends(get_db)
+) -> CustomerMarketplace:
+    """Purchasable workloads, their prices, and live supplier counts."""
+    return CustomerMarketplace(**marketplace_service.customer_view(db, customer.id))
 
 
 # ---- customer: jobs + usage --------------------------------------------------

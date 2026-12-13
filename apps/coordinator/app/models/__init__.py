@@ -9,6 +9,7 @@ from app.models.credit import CreditEntry
 from app.models.customer import Customer, CustomerApiKey
 from app.models.heartbeat import WorkerHeartbeat
 from app.models.job import Job
+from app.models.marketplace import WorkerOffer
 from app.models.reputation import ReputationEvent
 from app.models.result import Result
 from app.models.sample import ResourceSample
@@ -33,6 +34,7 @@ __all__ = [
     "WorkerCapability",
     "WorkerCredential",
     "WorkerHeartbeat",
+    "WorkerOffer",
     "WorkUnit",
     "WorkUnitAttempt",
 ]

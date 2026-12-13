@@ -43,6 +43,7 @@ _ADDITIVE_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("lease_expires_at", "TIMESTAMP"),
         ("attempt_number", "INTEGER DEFAULT 0"),
         ("verify_of", "VARCHAR(36)"),
+        ("accepted_price_cents", "INTEGER"),
     ],
     "jobs": [
         ("verify_sample", "FLOAT DEFAULT 0.0"),

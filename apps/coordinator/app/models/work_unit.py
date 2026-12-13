@@ -44,6 +44,9 @@ class WorkUnit(Base):
     attempt_number: Mapped[int] = mapped_column(Integer, default=0)
     # Sprint 8: duplicate-verification unit points at its original (None = original)
     verify_of: Mapped[str | None] = mapped_column(String(36), index=True)
+    # Sprint 38: accepted contributor ask (cents) frozen at claim for paid work.
+    # NULL = legacy/free unit; settlement falls back to the default split.
+    accepted_price_cents: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

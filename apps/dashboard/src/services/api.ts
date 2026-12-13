@@ -1,6 +1,6 @@
 /** Typed fetch wrappers for the coordinator API (Sprint 16). */
 
-import type { JobStatus, NetworkCapacity, NetworkSummary, Worker, WorkerAccounting, WorkerCredits, WorkerEarnings, WorkerReputation, WorkerStats, WorkUnit } from "../types";
+import type { JobStatus, MarketplaceSummary, NetworkCapacity, NetworkSummary, Worker, WorkerAccounting, WorkerCredits, WorkerEarnings, WorkerReputation, WorkerStats, WorkUnit } from "../types";
 
 async function get<T>(path: string): Promise<T> {
   const resp = await fetch(path);
@@ -37,4 +37,5 @@ export const api = {
   job: (id: string) => get<JobStatus>(`/jobs/${id}`),
   networkSummary: () => get<NetworkSummary>("/network/summary"),
   networkCapacity: () => get<NetworkCapacity>("/network/capacity"),
+  marketplaceSummary: () => get<MarketplaceSummary>("/marketplace/summary"),
 };

@@ -24,6 +24,7 @@ from app.api.health import VERSION
 from app.api.health import router as health_router
 from app.api.heartbeats import router as heartbeats_router
 from app.api.jobs import router as jobs_router
+from app.api.marketplace import router as marketplace_router
 from app.api.network import router as network_router
 from app.api.resources import router as resources_router
 from app.api.work import router as work_router
@@ -67,6 +68,7 @@ app.include_router(economics_router)
 app.include_router(beta_router)
 app.include_router(catalog_router)
 app.include_router(billing_router)
+app.include_router(marketplace_router)
 app.include_router(ws_router)
 app.include_router(auth_router)
 app.include_router(customer_api_router)

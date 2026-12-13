@@ -36,6 +36,7 @@ from worker.config import (  # noqa: E402
     get_worker_id_file,
 )
 from worker.registration import build_payload, register_worker  # noqa: E402
+from worker.offers import parse_offer, publish_offers  # noqa: E402
 from worker.capabilities.discover import discover_capabilities  # noqa: E402
 from worker.capabilities.client import report_capabilities  # noqa: E402
 from worker.heartbeat import build_heartbeat_payload, send_heartbeat  # noqa: E402
@@ -148,6 +149,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="One-screen contributor status: am I contributing? (Sprint 25)")
     p.add_argument("--diagnostics", action="store_true",
                    help="Print a redacted support bundle (never includes the credential) (Sprint 26)")
+    p.add_argument("--offer", action="append", default=[], metavar="WORKLOAD=CENTS",
+                   help="Marketplace asking price per verified unit (Sprint 38); "
+                        "repeatable, e.g. --offer hello_compute=4. Omit to accept "
+                        "the default contributor share")
     return p.parse_args(argv)
 
 
@@ -180,6 +185,34 @@ def _attempt_report_capabilities(coordinator_url: str, worker_id: str, timeout: 
         print(f"[worker {worker_id}] capabilities reported: {gpus or 'no gpu'}", flush=True)
     except Exception as exc:  # noqa: BLE001 — telemetry failure must not stop the worker
         print(f"[worker {worker_id}] capabilities FAILED: {exc}", flush=True)
+
+
+def _attempt_publish_offers(coordinator_url: str, worker_id: str,
+                            specs: list[str] | None, timeout: float,
+                            verify: bool | str = True,
+                            credential: Credential | None = None) -> None:
+    """Publish --offer asks after registration. Never fatal (Sprint 38).
+
+    A contributor whose offers fail to publish still earns the default
+    contributor share, so failures are warnings only.
+    """
+    parsed: list[tuple[str, int]] = []
+    for spec in specs or []:
+        try:
+            parsed.append(parse_offer(spec))
+        except ValueError as exc:
+            print(f"[worker {worker_id}] offer ignored ({spec!r}): {exc}", flush=True)
+    if not parsed:
+        return
+    try:
+        results = publish_offers(coordinator_url, worker_id, parsed,
+                                 timeout=timeout, verify=verify,
+                                 credential=credential)
+        asks = ", ".join(f"{r['workload_type']}={r['min_price_cents']}c" for r in results)
+        print(f"[worker {worker_id}] marketplace offers published: {asks}", flush=True)
+    except Exception as exc:  # noqa: BLE001 — offer publishing must not stop the worker
+        print(f"[worker {worker_id}] offers FAILED (continuing at default share): {exc}",
+              flush=True)
 
 
 def _attempt_heartbeat(coordinator_url: str, worker_id: str, timeout: float,
@@ -608,6 +641,8 @@ def run_worker(args: argparse.Namespace, stop_event: threading.Event,
         if not args.no_capabilities:
             _attempt_report_capabilities(coordinator_url, worker_id, args.timeout,
                                          verify=tls_verify, credential=credential)
+        _attempt_publish_offers(coordinator_url, worker_id, getattr(args, "offer", None),
+                                args.timeout, verify=tls_verify, credential=credential)
         print(f"[worker {worker_id}] registered: {result}", flush=True)
         return 0
 
@@ -651,6 +686,9 @@ def run_worker(args: argparse.Namespace, stop_event: threading.Event,
                 if not args.no_capabilities:
                     _attempt_report_capabilities(coordinator_url, worker_id, args.timeout,
                                                  verify=tls_verify, credential=credential)
+                _attempt_publish_offers(coordinator_url, worker_id,
+                                        getattr(args, "offer", None), args.timeout,
+                                        verify=tls_verify, credential=credential)
                 registered = True
                 print(f"[worker {worker_id}] registered: {result.get('id')}", flush=True)
                 next_heartbeat = now  # heartbeat immediately after registration

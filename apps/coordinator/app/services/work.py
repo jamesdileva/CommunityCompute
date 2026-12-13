@@ -23,12 +23,13 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models.attempt import WorkUnitAttempt
+from app.models.billing import JobCharge
 from app.models.job import Job
 from app.models.result import Result
 from app.models.work_unit import LEASE_STATES, WorkUnit
 from app.models.worker import Worker
 from app.schemas.work import WorkAssignment, WorkResult
-from app.services import accounting, billing, credits, reputation, scoring
+from app.services import accounting, billing, credits, marketplace, reputation, scoring
 from app.services.compat import check
 from app.services.workloads import definition as workload_definition
 from app.services.workloads import expected as workload_expected
@@ -101,6 +102,16 @@ def claim_next_unit(db: Session, worker_id: str,
     )
     lease_id = str(uuid.uuid4())
     unit.status = "dispatched"
+    # Sprint 38: freeze the ask that cleared the price check at claim time so
+    # later offer edits cannot re-price work already in flight.
+    if job is not None and job.customer_id is not None and unit.verify_of is None:
+        charge = db.query(JobCharge).filter_by(job_id=job.id).first()
+        if charge is not None:
+            ask = marketplace.effective_ask_cents(
+                job.workload_type, charge.unit_price_cents,
+                marketplace.offers_for_worker(db, worker_id),
+            )
+            unit.accepted_price_cents = min(ask, charge.unit_price_cents)
     unit.assigned_worker_id = worker_id
     unit.dispatched_at = now
     unit.lease_id = lease_id
@@ -186,13 +197,32 @@ def _select_candidate(db: Session, worker_id: str, candidates: list[WorkUnit],
     eligible unit wins — plain FIFO, the A/B baseline.
     """
     eligible: list[tuple[WorkUnit, dict]] = []
+    offers = marketplace.offers_for_worker(db, worker_id)
+    charges: dict[str, JobCharge | None] = {}
     for candidate in candidates:
         if candidate.verify_of is not None and _original_worker(db, candidate) == worker_id:
             continue  # verification must come from a different worker
         job = db.get(Job, candidate.job_id)
         reqs = (job.requirements or {}) if job else {}
-        if _compatible(reqs, profile, candidate.id, worker_id):
-            eligible.append((candidate, reqs))
+        if not _compatible(reqs, profile, candidate.id, worker_id):
+            continue
+        # Sprint 38: paid originals are only matched at or above the worker's
+        # ask. Free/operator work and duplicate verifications are ungated.
+        if candidate.verify_of is None and job is not None and job.customer_id is not None:
+            if candidate.job_id not in charges:
+                charges[candidate.job_id] = (
+                    db.query(JobCharge).filter_by(job_id=candidate.job_id).first()
+                )
+            charge = charges[candidate.job_id]
+            if charge is not None:
+                ask = marketplace.effective_ask_cents(
+                    job.workload_type, charge.unit_price_cents, offers
+                )
+                if not marketplace.offer_is_affordable(ask, charge.unit_price_cents):
+                    log.debug("unit %s skipped for %s: ask %dc > price %dc",
+                              candidate.id, worker_id, ask, charge.unit_price_cents)
+                    continue
+        eligible.append((candidate, reqs))
     if not eligible:
         return None
     settings = get_settings()
@@ -356,6 +386,7 @@ def submit_result(db: Session, work_unit_id: str, payload: WorkResult) -> tuple[
             billing.compensate_unit(
                 db, job=job, work_unit_id=work_unit_id,
                 worker_id=payload.worker_id,
+                accepted_price_cents=unit.accepted_price_cents,
             )
             _maybe_spawn_duplicate(db, job, unit)
         else:

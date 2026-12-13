@@ -2,7 +2,7 @@
 
 > Community-powered distributed compute network that turns idle consumer PCs into a pool of AI/compute workers.
 
-**Status:** Sprint 37 - paid compute experiment (prepaid customer balances funded by a simulated payment provider, per-unit rate card with a configurable network fee, upfront job charges, contributor/network compensation per verified unit, and a live paid-compute exit proof). No real money moves and no payouts are executed — see `docs/pricing.md`. Earlier: Sprint 36 public community network (onboarding website, public catalog, "My node" dashboard, participant docs, onboarding proof).
+**Status:** Sprint 38 - marketplace (contributors publish per-workload asking prices via worker `--offer`, customers submit prepaid jobs at a frozen unit price, the scheduler only matches asks at/below that price, settlement pays the accepted ask and the network keeps the spread; operator summary + customer marketplace view + dashboard tab + live exit proof). Defaults preserve the Sprint 37 split for workers with no offer. No real money moves and no payouts are executed — see `docs/pricing.md` and `docs/marketplace.md`. Earlier: Sprint 37 paid compute experiment (prepaid balances, rate card, upfront charges, contributor/network compensation); Sprint 36 public community network (onboarding website, public catalog, "My node" dashboard, participant docs, onboarding proof).
 
 ## Core loop (stable abstraction)
 

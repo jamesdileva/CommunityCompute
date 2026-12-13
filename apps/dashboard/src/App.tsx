@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import ContributorView from "./components/ContributorView";
+import MarketplaceView from "./components/MarketplaceView";
 import MyNodeView from "./components/MyNodeView";
 import NetworkView from "./components/NetworkView";
 
-type Tab = "mynode" | "workers" | "network";
+type Tab = "mynode" | "workers" | "network" | "marketplace";
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("mynode");
@@ -26,12 +27,16 @@ export default function App() {
         </button>{" "}
         <button disabled={tab === "network"} onClick={() => setTab("network")}>
           Network
+        </button>{" "}
+        <button disabled={tab === "marketplace"} onClick={() => setTab("marketplace")}>
+          Marketplace
         </button>
       </nav>
       <hr />
       {tab === "mynode" && <MyNodeView refreshTick={tick} />}
       {tab === "workers" && <ContributorView refreshTick={tick} />}
       {tab === "network" && <NetworkView refreshTick={tick} />}
+      {tab === "marketplace" && <MarketplaceView refreshTick={tick} />}
       <style>{`
         .card { border: 1px solid #ccc; border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
         .card header { display: flex; gap: 12px; align-items: center; }

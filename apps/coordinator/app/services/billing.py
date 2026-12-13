@@ -236,12 +236,17 @@ def charge_job(
 
 
 def compensate_unit(
-    db: Session, *, job: Job | None, work_unit_id: str, worker_id: str
+    db: Session, *, job: Job | None, work_unit_id: str, worker_id: str,
+    accepted_price_cents: int | None = None,
 ) -> CompensationEntry | None:
     """Credit the contributor/network split for one verified original unit.
 
     Free open-pool and operator jobs carry no ``JobCharge`` and therefore no
     compensation. Idempotent: re-processing the same unit never pays twice.
+
+    Sprint 38: when the worker's accepted ask is known, the contributor is paid
+    that ask and the network keeps the spread (price - ask). The ask is clamped
+    to the frozen job price so a stale offer can never overpay.
     """
     if job is None or job.customer_id is None:
         return None
@@ -256,9 +261,13 @@ def compensate_unit(
     if existing is not None:
         return existing
 
-    contributor_cents, network_cents = split_unit_price(
-        charge.unit_price_cents, charge.network_fee_percent
-    )
+    if accepted_price_cents is None:
+        contributor_cents, network_cents = split_unit_price(
+            charge.unit_price_cents, charge.network_fee_percent
+        )
+    else:
+        contributor_cents = max(0, min(accepted_price_cents, charge.unit_price_cents))
+        network_cents = charge.unit_price_cents - contributor_cents
     row = CompensationEntry(
         id=str(uuid.uuid4()),
         worker_id=worker_id,

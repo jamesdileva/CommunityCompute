@@ -1059,3 +1059,38 @@ Proven locally (PC A = this PC `james` 192.168.4.68 → localhost coordinator); 
 **Next steps:**
 - Sprint 38 (roadmap next section): workload marketplace (only when ready to expand beyond the fixed catalog).
 - Before open public enrollment: TLS, rate limiting + abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test.
+
+---
+
+## 2026-12-13 - Sprint 38: Marketplace
+**Goal:** Create the full two-sided network: contributors publish asking prices, customers submit prepaid jobs, the scheduler matches them, verified compute is accounted for, and economics settle correctly (roadmap Sprint 38).
+**Scope (in / out):**
+- In: per-workload contributor asks (`WorkerOffer`); effective-ask matching gate (paid originals only); accepted ask frozen on the work unit at claim; settlement pays the ask, network keeps the spread; operator marketplace summary + customer marketplace view; worker `--offer` publishing; dashboard Marketplace tab; docs + live exit proof.
+- Out: auctions/dynamic pricing, real payments/payouts, public self-serve signup (enrollment stays operator-controlled per Sprint 35), protocol changes, gating free/operator work or duplicate verifications.
+**Exit condition (verbatim from roadmap):** Supply and demand operate independently: contributors provide capacity; customers submit jobs; scheduler matches them; verified compute is accounted for; economics settle correctly.
+**Changes:**
+- Models: app/models/marketplace.py -- WorkerOffer (worker_id, workload_type, min_price_cents, active; unique per worker+workload); WorkUnit.accepted_price_cents (ask frozen at claim) + additive-migration entry; registered in app/models/__init__.py
+- Services: app/services/marketplace.py (effective_ask_cents: explicit active ask else default Sprint 37 contributor share; set/remove/list offers; summary with two_sided/market_clears, per-workload supply, demand, settlement; customer_view with prices/suppliers/lowest ask/balance); app/services/billing.py compensate_unit gains accepted_price_cents (pays ask clamped to job price, network keeps price-ask); app/services/work.py gates paid originals by ask in _select_candidate, freezes accepted_price_cents at claim, passes it to settlement
+- API: app/api/marketplace.py (`GET /marketplace/summary`; `GET/PUT/DELETE /workers/{id}/offers`, bearer-bound on writes; unknown worker 404, invalid offer 422); customer `GET /api/v1/marketplace`; schemas in app/schemas/marketplace.py; router in app/main.py; VERSION -> 0.1.0-sprint38
+- Worker: worker/offers.py (`parse_offer("workload=cents")`, publish_offers via PUT with credential headers); main.py repeatable `--offer` published after registration in both --once and --loop paths, failures warn-only (never fatal)
+- Dashboard: Marketplace tab (src/components/MarketplaceView.tsx: two-sided/clears badges, supply table, demand, settlement; api.ts marketplaceSummary; types.ts marketplace interfaces; App.tsx tab union)
+- Docs: docs/marketplace.md (two sides, matching/settlement, publishing, API, exit proof, non-goals), quick-reference.md (marketplace section), README status
+- Tests: apps/coordinator/tests/test_marketplace.py (15: offer upsert/list/delete, validation 404/422, inactive-offer fallback, ask-too-high blocks claim then lowering unblocks, default preserves Sprint 37 split, settlement pays ask + spread, accepted ask frozen at claim, free pool ignores offers, duplicates ungated, summary two_sided/clears, customer view isolation, settlement view, ask 0/full-price); apps/worker/tests/test_offers.py (12: parse ok/rejects, publish PUT+auth header, fail-soft attempts, run-once publishes after registration, flag defaults)
+- Exit proof: scripts/marketplace_demo.py (mint+topup -> prepaid submit -> overpriced 100c ask skipped -> real worker `--offer hello_compute=3` executes -> asserts paid-at-ask 6c of 10c charged, network spread 4c, balance 90c, summary two-sided + clearing; exit 0 only then)
+**Tests run:**
+- test_marketplace.py -> 15 passed; test_offers.py + test_registration.py -> 20 passed
+- full suite both orders -> 590 passed (was 563)
+- dashboard `npm run build` (tsc --noEmit && vite build) -> clean
+- ruff on new files -> clean (remaining B008 Depends convention and pre-existing worker/main.py import findings untouched)
+- Live: clean DB + real coordinator + real worker, `scripts/marketplace_demo.py` -> overpriced ask skipped, charged 10c, contributor 6c at the 3c ask, network 4c, balance 90c, two-sided/clears yes, exit 0 (repeated clean run: identical)
+**Decisions:**
+- Offers are optional on purpose: no explicit ask means the default Sprint 37 contributor share, so every existing worker and the 22 Sprint 37 billing tests are unchanged. The marketplace is additive, not a migration.
+- The gate applies only to paid *originals*: free/operator work has no price to compare, and duplicate verifications must always be claimable or results could never be checked. Asks above the frozen job price simply skip that worker for that unit.
+- The accepted ask is frozen on the work unit at claim, so editing an offer cannot re-price in-flight work; settlement clamps it to the job price regardless.
+- Settlement change is minimal: payout = accepted ask, network = price - ask (fee + spread). Overturns still void only the contributor share, leaving the network share unallocated in the summary.
+- Worker publishing is best-effort by design (warnings only): a contributor who cannot publish still earns the default share rather than failing to contribute.
+- No protocol change and no new trust boundary: offers ride the existing bearer-bound worker HTTP surface; operator summary stays unauthenticated like the other prototype operator views.
+**Next steps:**
+- Sprint 39 (roadmap next section): advanced distributed W2 workloads.
+- Sprint 40+: open-ended W3 research (tightly-coupled/distributed training remains a non-goal until then).
+- Before open public enrollment: TLS everywhere, rate limiting + abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test.
