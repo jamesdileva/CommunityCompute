@@ -23,6 +23,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r apps/coordinator/requirements.txt
           pip install -r apps/worker/requirements.txt
+          pip install pytest pytest-asyncio pytest-randomly
       - name: Run test suites
         run: python -m pytest apps/coordinator/tests apps/worker/tests packages/protocol -q
 
