@@ -204,8 +204,14 @@ def build_readiness(
         {"item": "worker_auto_update", "met": False,
          "detail": "Update is check-only; public contributors would need to "
                    "reinstall by hand."},
-        {"item": "rate_limiting", "met": False,
-         "detail": "No API rate limiting or automated abuse detection."},
+        {"item": "rate_limiting",
+         "met": bool(getattr(settings, "rate_limit_enabled", False)),
+         "detail": (
+             "Token-bucket rate limiting + auth-failure blocks enabled "
+             "(RATE_LIMIT_* settings; see docs/rate-limiting.md)."
+             if getattr(settings, "rate_limit_enabled", False) else
+             "Rate limiting disabled (RATE_LIMIT_ENABLED=false)."
+         )},
         {"item": "cross_network_e2e", "met": False,
          "detail": "Proven on a trusted LAN only; no public-internet "
                    "contributor test."},

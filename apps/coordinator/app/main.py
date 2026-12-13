@@ -13,12 +13,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.api.abuse import router as abuse_router
 from app.api.api_auth import router as auth_router
 from app.api.beta import router as beta_router
 from app.api.billing import router as billing_router
 from app.api.catalog import router as catalog_router
 from app.api.customer_api import router as customer_api_router
-from app.api.deps import CaptureBodyMiddleware
+from app.api.deps import CaptureBodyMiddleware, RateLimitMiddleware
 from app.api.economics import router as economics_router
 from app.api.health import VERSION
 from app.api.health import router as health_router
@@ -61,6 +62,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="CommunityCompute Coordinator", version=VERSION, lifespan=lifespan)
 app.add_middleware(CaptureBodyMiddleware)  # Sprint 20: body worker_id for auth binding
+app.add_middleware(RateLimitMiddleware)  # Sprint 42: token buckets + abuse blocks (outermost)
 app.include_router(health_router)
 app.include_router(workers_router)
 app.include_router(heartbeats_router)
@@ -72,6 +74,7 @@ app.include_router(economics_router)
 app.include_router(beta_router)
 app.include_router(catalog_router)
 app.include_router(billing_router)
+app.include_router(abuse_router)
 app.include_router(marketplace_router)
 app.include_router(ws_router)
 app.include_router(auth_router)

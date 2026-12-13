@@ -1190,6 +1190,38 @@ Proven locally (PC A = this PC `james` 192.168.4.68 → localhost coordinator); 
 - Dashboard needed no code change: relative API URLs inherit the serving origin's scheme; docs/tls.md states the HTTPS-origin requirement.
 **Next steps (hardening sequence, one at a time):**
 - Next: rate limiting + abuse detection (readiness blocker `rate_limiting`).
+
+---
+
+## 2026-12-13 - Sprint 42: Rate Limiting + Abuse Detection (scope)
+**Goal:** Close the `rate_limiting` public-enrollment blocker (hardening sequence, one item at a time): API-wide rate limiting plus automated abuse detection.
+**Scope (confirmed with user):**
+- In: dependency-free token-bucket limiter (settings-driven, enabled by default with generous abuse-level limits): global per-IP bucket on all HTTP routes; per-identity buckets for worker (claim/result/register/heartbeat/resources) and customer `/api/v1` traffic (identity derived from path/bearer hash, raw tokens never stored/logged); HTTP 429 + `Retry-After` in the standard error envelope; abuse escalation -- repeated 401s per IP within a window trigger a temporary block; operator `GET /abuse/summary` counters (no raw IPs/tokens); readiness `rate_limiting` derived from config; tests + live hammer proof (`scripts/rate_limit_demo.py`); `docs/rate-limiting.md`.
+- Out: operator-endpoint authentication (next hardening item), distributed/shared-store limiting (single-process prototype limiter, documented), proxy-level limiting, changes to Sprint 30 customer quotas (unchanged, complementary).
+**Next steps:** implement limiter service + middleware + summary endpoint, tests, live demo, docs, verify + commit.
+
+---
+
+## 2026-12-13 - Sprint 42: Rate Limiting + Abuse Detection (close)
+**Goal:** Close the `rate_limiting` public-enrollment blocker (hardening sequence).
+**Changes:**
+- Service: app/services/rate_limit.py -- dependency-free thread-safe RateLimiter (token buckets with continuous refill; sliding-window auth-failure deques; temporary source blocks; snapshot counters only, never raw IPs/tokens); singleton `limiter`
+- Settings: RATE_LIMIT_ENABLED (default true), GLOBAL 6000/min, WORKER 600/min, CUSTOMER 600/min, AUTH_MAX_FAILURES 20 / WINDOW 300s / BLOCK 900s (0 disables a bucket)
+- Middleware: app/api/deps.py RateLimitMiddleware (outermost; HTTP only) -- auth-block check -> global per-IP bucket -> per-identity bucket (worker id from path or bearer-hash, customer from bearer-hash/IP; raw credentials never keyed) -> downstream; 401/403 feed the abuse counter, successes clear it; excess returns the standard envelope with 429 + Retry-After. Registered in app/main.py after CaptureBodyMiddleware
+- API/readiness: GET /abuse/summary (operator counters + configured limits, counts only); readiness rate_limiting blocker derived from RATE_LIMIT_ENABLED; conftest resets the limiter per test so buckets/blocks never leak across tests
+- Docs/config: docs/rate-limiting.md (buckets, escalation, tuning, single-process limits), .env.example RATE_LIMIT_* entries, quick-reference.md section, README status, VERSION -> 0.1.0-sprint42
+- Tests: apps/coordinator/tests/test_rate_limiting.py (13: bucket drain/refill on injected clock, zero=unlimited, escalation+expiry, success-clears/window-prunes, snapshot privacy, global/worker/customer 429s with Retry-After, disabled switch, auth-block escalation incl. /health refusal, summary endpoint, readiness derivation, demo verdict); exit proof scripts/rate_limit_demo.py (throwaway coordinators with tight env limits: claim spam 429s, bad-auth escalation blocks)
+**Tests run:**
+- full suite both orders -> 656 passed (was 643); ruff clean on new files (pre-existing B008/SLF001 in deps.py untouched)
+- Live: `python scripts/rate_limit_demo.py` twice -> worker bucket 429+Retry-After yes, auth block yes (10x401 then 429, health-after 429), exit 0 both runs
+**Decisions:**
+- Abuse-level defaults, not tight quotas: Sprint 30 customer quotas remain the fine-grained mechanism; these buckets (6000/600/600 per min) stop scanners and loops without affecting legitimate worker polling cadence.
+- Identity without secrets: buckets key on worker id or SHA-256[:16] of the bearer token; snapshots expose counts only, so the abuse view leaks no IPs/tokens.
+- Escalation is automatic and temporary (20 failures/5 min -> 15 min block, success clears): credential probing stops itself, legitimate misconfigurations recover without operator action.
+- In-process limiter is documented as a single-coordinator prototype limit; a shared store is only warranted if the deployment stops being single-process.
+**Next steps (hardening sequence, one at a time):**
+- Next: operator-endpoint authentication (operator views are still unauthenticated in the prototype).
+- Then: network-isolated real workloads, Linux sandbox parity, cross-network contributor test. Public enrollment stays NO-GO until all blockers are met (see GET /beta/readiness).
 - Then: operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test. Public enrollment stays NO-GO until all blockers are met (see GET /beta/readiness).
 - Before open public enrollment: TLS everywhere, rate limiting + abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test.
 - Before open public enrollment: TLS everywhere, rate limiting + abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test.

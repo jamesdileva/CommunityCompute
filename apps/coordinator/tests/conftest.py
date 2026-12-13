@@ -28,6 +28,9 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
+    from app.services.rate_limit import limiter
+
+    limiter.reset()  # Sprint 42: buckets/blocks never leak across tests
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

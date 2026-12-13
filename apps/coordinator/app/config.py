@@ -100,6 +100,18 @@ class Settings(BaseSettings):
     pricing_network_fee_percent: int = 20
     billing_min_topup_cents: int = 100
     billing_max_topup_cents: int = 100_000
+    # Sprint 42 (rate limiting + abuse detection): token buckets are
+    # abuse-level backstops, not tight quotas (Sprint 30 customer quotas are
+    # separate and unchanged). 0 disables a bucket; enabled=False disables
+    # the middleware entirely (tests/dev). Auth failures per source escalate
+    # to a temporary block after `rate_limit_auth_max_failures` in-window.
+    rate_limit_enabled: bool = True
+    rate_limit_global_per_min: int = 6000
+    rate_limit_worker_per_min: int = 600
+    rate_limit_customer_per_min: int = 600
+    rate_limit_auth_max_failures: int = 20
+    rate_limit_auth_window_seconds: int = 300
+    rate_limit_auth_block_seconds: int = 900
 
 
 @lru_cache

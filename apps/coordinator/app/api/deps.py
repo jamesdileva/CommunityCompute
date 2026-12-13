@@ -16,15 +16,19 @@ middleware (`CaptureBodyMiddleware`) stashes the parsed JSON body on
 against either the path param or the body's `worker_id`.
 """
 
+import hashlib
 import json
+import math
 
 from fastapi import Depends, HTTPException, Request, status
-from starlette.middleware.base import BaseHTTPMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.config import get_settings
 from app.db import get_db
 from app.services.auth import verify_credential
+from app.services.rate_limit import limiter
 
 
 class CaptureBodyMiddleware(BaseHTTPMiddleware):
@@ -47,10 +51,92 @@ class CaptureBodyMiddleware(BaseHTTPMiddleware):
                     sent["done"] = True
                     return {"type": "http.request", "body": body, "more_body": False}
 
-                request._receive = receive  # noqa: SLF001 - documented starlette seam
+                request._receive = receive
             except Exception:  # noqa: BLE001 - non-JSON bodies: FastAPI reports 422
                 request.state.body = {}
         return await call_next(request)
+
+
+def _identity_key(request: Request, source: str) -> str | None:
+    """Rate-limit identity for a request (never a raw credential).
+
+    Bearer tokens are hashed (first 16 hex chars of SHA-256); worker ids
+    come from the path; everything else falls back to the source IP.
+    Returns None for traffic that only gets the global bucket.
+    """
+    path = request.url.path
+    token = extract_bearer(request)
+    if token:
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()[:16]
+        kind = "customer" if path.startswith("/api/v1") else "worker"
+        return f"{kind}:token:{digest}"
+    parts = [p for p in path.split("/") if p]
+    if path.startswith("/api/v1"):
+        return f"customer:ip:{source}"
+    if len(parts) >= 2 and parts[0] in ("workers", "work") \
+            and parts[1] != "register":
+        return f"worker:{parts[1]}"
+    if parts and parts[0] in ("workers", "work"):
+        return f"worker:ip:{source}"
+    return None
+
+
+def _too_many_requests(retry_after_s: float, message: str) -> JSONResponse:
+    seconds = max(1, math.ceil(retry_after_s))
+    return JSONResponse(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        content={"error": {"code": 429, "message": message}},
+        headers={"Retry-After": str(seconds)},
+    )
+
+
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    """Token-bucket limiting + auth-failure blocks (Sprint 42).
+
+    Order per request: temporary auth block -> global per-IP bucket ->
+    per-identity bucket (worker/customer) -> downstream. 401/403 responses
+    feed the abuse counter; successes clear it.
+    """
+
+    async def dispatch(self, request: Request, call_next):
+        if request.scope.get("type") != "http":
+            return await call_next(request)
+        settings = get_settings()
+        if not settings.rate_limit_enabled:
+            return await call_next(request)
+        source = request.client.host if request.client else "unknown"
+
+        blocked_for = limiter.auth_retry_after(source)
+        if blocked_for > 0:
+            return _too_many_requests(
+                blocked_for,
+                "source temporarily blocked after repeated authentication "
+                "failures",
+            )
+        allowed, retry = limiter.allow(
+            f"global:{source}", settings.rate_limit_global_per_min)
+        if not allowed:
+            return _too_many_requests(retry, "rate limit exceeded (global)")
+        identity = _identity_key(request, source)
+        if identity is not None:
+            per_min = (settings.rate_limit_customer_per_min
+                       if identity.startswith("customer:")
+                       else settings.rate_limit_worker_per_min)
+            allowed, retry = limiter.allow(identity, per_min)
+            if not allowed:
+                return _too_many_requests(retry, "rate limit exceeded")
+
+        response = await call_next(request)
+        if response.status_code in (401, 403):
+            limiter.record_auth_failure(
+                source,
+                settings.rate_limit_auth_max_failures,
+                settings.rate_limit_auth_window_seconds,
+                settings.rate_limit_auth_block_seconds,
+            )
+        elif response.status_code < 400:
+            limiter.record_auth_success(source)
+        return response
 
 
 def _unauthorized(message: str) -> HTTPException:

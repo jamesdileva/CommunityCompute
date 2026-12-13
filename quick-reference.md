@@ -429,6 +429,16 @@ python scripts/tls_demo.py
 #       plaintext to TLS port fails, non-loopback no-TLS refused.
 #    docs/tls.md is the runbook. GET /beta/readiness tls_enforced now derived.
 
+# Rate limiting + abuse detection (Sprint 42): token buckets + auth blocks.
+# global per-IP 6000/min, worker 600/min, customer 600/min (env-tunable,
+# 0 = bucket off, RATE_LIMIT_ENABLED=false = middleware off). Excess -> 429
+# + Retry-After. Repeated 401s per IP (20/5min) -> temporary block (15min).
+# GET /abuse/summary -> limits + counts only (no raw IPs/tokens).
+python scripts/rate_limit_demo.py
+#    -> exit 0 only when: claim spam 429s with Retry-After AND bad-auth
+#       escalation blocks the source (health included).
+#    docs/rate-limiting.md is the contract. Readiness rate_limiting derived.
+
 # Dev DB reset (prototype: disposable; additive bootstrap covers added columns,
 # but removed constraints — e.g. Sprint 8's dropped (job,seq) unique — need a reset)
 Remove-Item communitycompute.db -ErrorAction SilentlyContinue

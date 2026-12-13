@@ -2,7 +2,7 @@
 
 > Community-powered distributed compute network that turns idle consumer PCs into a pool of AI/compute workers.
 
-**Status:** Sprint 41 - TLS hardening (hardening sequence, one item at a time): coordinator serving is fail-closed — non-loopback binds require `COORDINATOR_SSL_CERTFILE`/`COORDINATOR_SSL_KEYFILE` via `scripts/serve_coordinator.py` (loopback dev exempt, `ALLOW_INSECURE_HTTP=true` is the explicit trusted-LAN override), `/beta/readiness` derives `tls_enforced` from config, and workers refuse plaintext HTTP to non-loopback coordinators unless `--insecure`. Live HTTPS proof in `scripts/tls_demo.py`; runbook in `docs/tls.md`. Earlier: Sprint 40 W3 measured research (no production W3 path); Sprint 39 W2 coordinated reduction. No real money moves and no payouts are executed.
+**Status:** Sprint 42 - rate limiting + abuse detection (hardening sequence): token-bucket limiter in middleware (global per-IP, per-worker, per-customer buckets; 429 + `Retry-After`), repeated-auth-failure source blocks, operator `GET /abuse/summary` counters, and readiness `rate_limiting` derived from config. Live hammer proof in `scripts/rate_limit_demo.py`; contract in `docs/rate-limiting.md`. Earlier: Sprint 41 TLS fail-closed serving; Sprint 40 W3 measured research. No real money moves and no payouts are executed.
 
 ## Core loop (stable abstraction)
 
