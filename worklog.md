@@ -1281,6 +1281,15 @@ Proven locally (PC A = this PC `james` 192.168.4.68 → localhost coordinator); 
 - The network guard is documented as cooperative/in-process (before workload imports, Python-level sockets/DNS); OS firewall/AppContainer egress control remains a deployment step for hostile native code, stated plainly in docs/real-workloads.md.
 **Next steps (hardening sequence, one at a time):**
 - Next: Linux sandbox parity (Job Object/low-integrity are Windows-only today).
+
+---
+
+## 2026-12-13 - Sprint 45: Linux Sandbox Parity (scope)
+**Goal:** Close the "Linux sandbox parity" hardening gap: `--sandbox` must actually isolate on Linux, proven by GitHub Actions on `ubuntu-latest` (this dev host is Windows; user approved code + CI-style tests and watching the CI run).
+**Scope (confirmed with user):**
+- In: POSIX branch in the sandbox orchestrator (subprocess runner; `unshare` user+network namespace when usable — true kernel egress isolation — with loud fallback to rlimits + the Sprint 44 socket guard); runner-applied POSIX rlimits (memory AS, CPU) from scrubbed env; `sandbox_available()` platform facade used by capability discovery + worker status/diagnostics; POSIX tests (roundtrip, probe canary blocked, memory cap, env marker) gated skipif-not-posix; Windows-only test gating fixed for Linux CI; new `.github/workflows/ci.yml` (pytest matrix windows+ubuntu on Python 3.12, dashboard build) watched green on GitHub after push.
+- Out: rootful namespaces/AppArmor/seccomp profiles, filesystem integrity labels on Linux (no low-integrity equivalent without namespaces), cross-network contributor test (next item, needs the laptop/second network), production W3.
+**Next steps:** implement POSIX branch + rlimits + facade, tests, CI workflow, push + watch CI, docs, verify + commit.
 - Then: cross-network contributor test (this is the item that needs the laptop/second network). Worker auto-update remains check-only. Public enrollment stays NO-GO until all readiness blockers are met (see GET /beta/readiness).
 - Then: Linux sandbox parity, cross-network contributor test. Worker auto-update remains check-only. Public enrollment stays NO-GO until all readiness blockers are met (see GET /beta/readiness).
 - Then: network-isolated real workloads, Linux sandbox parity, cross-network contributor test. Public enrollment stays NO-GO until all blockers are met (see GET /beta/readiness).

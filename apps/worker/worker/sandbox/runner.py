@@ -11,8 +11,35 @@ uses — but inside the sandboxed process with an injected `work_dir`.
 from __future__ import annotations
 
 import json
+import os
 import socket
 import sys
+
+
+def _apply_posix_limits() -> None:
+    """Sprint 45: apply rlimits from the scrubbed env (POSIX only).
+
+    The parent passes CC_SANDBOX_MEMORY_BYTES / CC_SANDBOX_CPU_SECONDS;
+    values that cannot be applied (hard limits already lower, invalid)
+    are ignored — the parent timeout still bounds wall time.
+    """
+    if os.name != "posix":
+        return
+    try:
+        import resource
+    except ImportError:
+        return
+    for var, limit in (("CC_SANDBOX_MEMORY_BYTES", resource.RLIMIT_AS),
+                       ("CC_SANDBOX_CPU_SECONDS", resource.RLIMIT_CPU)):
+        try:
+            value = int(os.environ.get(var, "") or 0)
+        except ValueError:
+            continue
+        if value > 0:
+            try:
+                resource.setrlimit(limit, (value, value))
+            except (ValueError, OSError):
+                pass
 
 
 def main() -> int:
@@ -30,6 +57,8 @@ def main() -> int:
     if not work_dir:
         print(json.dumps({"status": "failed", "error": "assignment missing work_dir"}))
         return 1
+
+    _apply_posix_limits()
 
     # Sprint 44: block all networking before any workload code is imported.
     from worker.sandbox.guard import install_network_block

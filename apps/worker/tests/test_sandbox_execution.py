@@ -1,11 +1,13 @@
 """Sprint 22: sandboxed execution — roundtrip, parity, limits, degradation."""
 
+import os
+
 import pytest
+from worker.execution.registry import run_unit
+from worker.sandbox import native, sandbox
 
 from packages.protocol.signing import DEV_SIGNING_KEY, sign_manifest
 from packages.protocol.workloads import attach_signed_definition
-from worker.execution.registry import run_unit
-from worker.sandbox import native, sandbox
 
 BASE = {
     "protocol_version": "0.1.0-sprint6",
@@ -25,13 +27,17 @@ def sealed(assignment: dict | None = None) -> dict:
 
 
 requires_sandbox = pytest.mark.skipif(
-    not native.available(), reason="Job Object primitives unavailable on this platform"
+    not sandbox.sandbox_available(),
+    reason="sandbox primitives unavailable on this platform",
 )
+windows_only = pytest.mark.skipif(
+    os.name != "nt", reason="Windows Job Object primitives only")
 
 
 # ---- primitive availability ---------------------------------------------------
 
 
+@windows_only
 def test_job_object_layer_available_on_windows():
     assert native.available() is True  # the always-on layer
 
@@ -41,6 +47,7 @@ def test_integrity_layer_reported_honestly():
     assert isinstance(native.integrity_available(), bool)
 
 
+@windows_only
 def test_low_integrity_token_raises_when_unavailable():
     if native.integrity_available():
         pytest.skip("elevated environment: integrity layer present")
@@ -118,6 +125,7 @@ def test_sandbox_memory_cap_kills_greedy_child():
 
 
 @requires_sandbox
+@windows_only
 def test_sandbox_setup_failure_maps_to_failed_unit(monkeypatch):
     def boom(*_args, **_kwargs):
         raise native.SandboxUnavailable("no primitives")
@@ -140,4 +148,4 @@ def test_capabilities_advertise_sandbox_when_available():
     from worker.capabilities.discover import discover_capabilities
 
     profile = discover_capabilities()
-    assert profile.sandbox is True  # this box has the Job Object layer
+    assert profile.sandbox is True  # this box has a sandbox layer (Job Object or POSIX)

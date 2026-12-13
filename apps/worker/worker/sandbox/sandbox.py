@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -36,6 +37,10 @@ def run_in_sandbox(
     max_processes: int = 4,
 ) -> dict:
     """Execute one assignment in a sandboxed child; return its result payload."""
+    if os.name == "posix":
+        return _run_posix(assignment, work_root=work_root,
+                          time_limit=time_limit, memory_bytes=memory_bytes,
+                          max_processes=max_processes)
     job = native.create_limited_job(memory_bytes, max_processes)
     process = None
     thread = None
@@ -82,6 +87,83 @@ def run_in_sandbox(
             native._close_handle(process)
         if thread:
             native._close_handle(thread)
+
+
+# ---- POSIX path (Sprint 45 Linux parity) ---------------------------------------
+#
+# Windows uses Job Object + low-integrity (native.py). POSIX parity:
+# - rlimits (memory/CPU) applied inside the runner child from scrubbed env;
+# - network isolation: `unshare --user --map-root-user --net` (kernel netns,
+#   true egress isolation incl. native code) when unprivileged user
+#   namespaces are usable, else loud fallback to the Sprint 44 socket guard;
+# - env scrub + CC_SANDBOXED marker identical to Windows.
+# Honest gaps vs Windows: no filesystem integrity labels (writes confined
+# only by the per-unit temp dir + process limits), and RLIMIT_NPROC is not
+# used (it is a per-uid count, unsuitable as a per-unit process cap).
+
+_UNSHARE_CACHE: bool | None = None
+
+
+def _unshare_available() -> bool:
+    """True when `unshare --user --net` actually works on this host (cached)."""
+    global _UNSHARE_CACHE
+    if _UNSHARE_CACHE is not None:
+        return _UNSHARE_CACHE
+    exe = shutil.which("unshare")
+    if not exe:
+        _UNSHARE_CACHE = False
+        return False
+    try:
+        proc = subprocess.run(
+            [exe, "--user", "--map-root-user", "--net", "true"],
+            capture_output=True, timeout=5, check=False)
+        _UNSHARE_CACHE = proc.returncode == 0
+    except Exception:  # noqa: BLE001 - probe failure means guard-only fallback
+        _UNSHARE_CACHE = False
+    return _UNSHARE_CACHE
+
+
+def _posix_prefix() -> list[str]:
+    if _unshare_available():
+        return ["unshare", "--user", "--map-root-user", "--net", "--fork"]
+    return []
+
+
+def _posix_available() -> bool:
+    try:
+        import resource  # noqa: F401 - presence check only
+    except ImportError:
+        return False
+    return bool(sys.executable)
+
+
+def _run_posix(assignment: dict, *, work_root: str | None,
+               time_limit: float, memory_bytes: int,
+               max_processes: int) -> dict:
+    """POSIX sandbox execution: subprocess runner + rlimits (+ netns)."""
+    del max_processes  # see parity note above (no per-unit NPROC cap)
+    netns = _unshare_available()
+    boundary = ("posix: unshare-netns + rlimits" if netns
+                else "posix: rlimits + network guard (unshare unavailable)")
+    print(f"[worker] sandbox boundary: {boundary}", flush=True)
+    work_dir = _make_granted_work_dir(work_root)
+    try:
+        env = _child_env()
+        env["CC_SANDBOX_MEMORY_BYTES"] = str(memory_bytes)
+        env["CC_SANDBOX_CPU_SECONDS"] = str(max(1, int(time_limit) + 5))
+        cmd = _posix_prefix() + [sys.executable, "-m", "worker.sandbox.runner"]
+        payload = json.dumps({**assignment, "work_dir": str(work_dir)}) + "\n"
+        try:
+            proc = subprocess.run(
+                cmd, input=payload, capture_output=True, text=True,
+                timeout=time_limit, cwd=str(_REPO_ROOT), env=env, check=False)
+            out = proc.stdout or ""
+        except subprocess.TimeoutExpired:
+            return {"status": "failed",
+                    "error": f"sandbox: unit timeout after {time_limit}s"}
+        return _parse(out)
+    finally:
+        _cleanup(work_dir)
 
 
 # ---- child spawn -------------------------------------------------------------
@@ -222,4 +304,7 @@ def _parse(line: str) -> dict:
 
 
 def sandbox_available() -> bool:
-    return native.available()
+    """Platform facade: Job Object on Windows, rlimits+subprocess on POSIX."""
+    if os.name == "nt":
+        return native.available()
+    return _posix_available()

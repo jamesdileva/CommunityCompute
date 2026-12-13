@@ -56,8 +56,8 @@ def discover_capabilities(worker_id_file: Path | None = None) -> CapabilityProfi
 
 def _sandbox_available() -> bool:
     try:
-        from worker.sandbox import native
+        from worker.sandbox.sandbox import sandbox_available
 
-        return native.available()
+        return sandbox_available()
     except Exception:  # noqa: BLE001 - discovery must never crash
         return False

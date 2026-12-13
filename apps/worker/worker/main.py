@@ -312,7 +312,7 @@ def _print_status(args: argparse.Namespace) -> int:
     from worker.capabilities.discover import cached_models, policy_summary
     from worker.policy.engine import evaluate as evaluate_policy
     from worker.policy.state import collect_state
-    from worker.sandbox import native as sandbox_native
+    from worker.sandbox.sandbox import sandbox_available
 
     coordinator_url = get_coordinator_url(args.coordinator_url)
     tls_verify = get_tls_verify(args.ca_bundle, args.insecure)
@@ -356,7 +356,7 @@ def _print_status(args: argparse.Namespace) -> int:
     models = cached_models()
     names = ", ".join(f"{m.get('name')}@{m.get('version')}" for m in models)
     print(f"models cached  : {names or 'none'}")
-    print(f"sandbox layer  : {'job-object available' if sandbox_native.available() else 'unavailable'}")
+    print(f"sandbox layer  : {'available' if sandbox_available() else 'unavailable'}")
     print(f"log file       : {args.log_file or 'console only'}")
     return 0
 
@@ -370,6 +370,7 @@ def _print_diagnostics(args: argparse.Namespace) -> int:
     """
     from worker.capabilities.discover import discover_capabilities
     from worker.sandbox import native as sandbox_native
+    from worker.sandbox.sandbox import sandbox_available as _sandbox_available
 
     coordinator_url = get_coordinator_url(args.coordinator_url)
     id_file = get_worker_id_file(args.worker_id_file)
@@ -394,8 +395,11 @@ def _print_diagnostics(args: argparse.Namespace) -> int:
             print(f"  {line}")
     except OSError as exc:
         print(f"  unreadable ({exc})")
-    print(f"sandbox layer  : {'job-object available' if sandbox_native.available() else 'unavailable'}; "
-          f"integrity: {'available' if sandbox_native.integrity_available() else 'needs elevation'}")
+    _integrity = ("available" if sandbox_native.integrity_available()
+                  else "needs elevation") if os.name == "nt" \
+        else "n/a (posix rlimits/netns)"
+    print(f"sandbox layer  : {'available' if _sandbox_available() else 'unavailable'}; "
+          f"integrity: {_integrity}")
     if args.log_file and Path(args.log_file).exists():
         print("log tail       :")
         try:
