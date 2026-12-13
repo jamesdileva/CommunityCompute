@@ -2,7 +2,7 @@
 
 > Community-powered distributed compute network that turns idle consumer PCs into a pool of AI/compute workers.
 
-**Status:** Sprint 44 - network-isolated real workloads (hardening sequence): `kdf_batch`, the first real (non-stub) workload — stdlib scrypt KDF derivations with exact coordinator verification — executes **only** inside the sandbox, whose child now installs a socket/DNS network block and a scrubbed allowlist environment before any workload code runs (canary probe fails closed; honest in-process-guard limits documented). Readiness `real_workloads` derived from the catalog. Live proof in `scripts/kdf_isolation_demo.py`; contract in `docs/real-workloads.md`. Earlier: Sprint 43 operator-endpoint auth; Sprint 42 rate limiting. No real money moves and no payouts are executed.
+**Status:** Sprint 45 - Linux sandbox parity (hardening sequence): `--sandbox` now isolates on POSIX too — rlimits (memory/CPU) applied in the runner child, kernel network namespace via `unshare` when usable (loud fallback to the Sprint 44 socket guard), scrubbed env + `CC_SANDBOXED` marker identical to Windows. Proven by new GitHub Actions CI (`.github/workflows/ci.yml`: pytest on windows-latest + ubuntu-latest — the POSIX sandbox tests run green on Linux; dashboard build job). Parity matrix and honest gaps in `docs/linux-sandbox.md`. Earlier: Sprint 44 network-isolated real workloads (`kdf_batch`); Sprint 43 operator auth; Sprint 42 rate limiting; Sprint 41 TLS. No real money moves and no payouts are executed.
 
 ## Core loop (stable abstraction)
 

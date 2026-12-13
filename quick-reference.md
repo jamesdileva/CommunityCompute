@@ -456,6 +456,14 @@ python scripts/kdf_isolation_demo.py
 #    -> exit 0 only when: kdf job completes in sandbox AND canary probe fails.
 #    docs/real-workloads.md (incl. honest guard limits). Price 20c/unit.
 
+# Linux sandbox parity (Sprint 45): --sandbox works on POSIX too.
+# Linux: rlimits in runner + unshare --user --net kernel netns when usable
+# (fallback: socket guard, printed loudly). Windows: unchanged Job Object.
+# CI (.github/workflows/ci.yml) runs pytest on windows-latest + ubuntu-latest
+# (POSIX sandbox tests execute on ubuntu; skipped on the Windows dev host)
+# plus the dashboard build. Watch: gh run watch $(gh run list -L1 --json databaseId -q .[0].databaseId)
+# docs/linux-sandbox.md has the parity matrix + gaps.
+
 # Dev DB reset (prototype: disposable; additive bootstrap covers added columns,
 # but removed constraints — e.g. Sprint 8's dropped (job,seq) unique — need a reset)
 Remove-Item communitycompute.db -ErrorAction SilentlyContinue

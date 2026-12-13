@@ -1290,6 +1290,30 @@ Proven locally (PC A = this PC `james` 192.168.4.68 → localhost coordinator); 
 - In: POSIX branch in the sandbox orchestrator (subprocess runner; `unshare` user+network namespace when usable — true kernel egress isolation — with loud fallback to rlimits + the Sprint 44 socket guard); runner-applied POSIX rlimits (memory AS, CPU) from scrubbed env; `sandbox_available()` platform facade used by capability discovery + worker status/diagnostics; POSIX tests (roundtrip, probe canary blocked, memory cap, env marker) gated skipif-not-posix; Windows-only test gating fixed for Linux CI; new `.github/workflows/ci.yml` (pytest matrix windows+ubuntu on Python 3.12, dashboard build) watched green on GitHub after push.
 - Out: rootful namespaces/AppArmor/seccomp profiles, filesystem integrity labels on Linux (no low-integrity equivalent without namespaces), cross-network contributor test (next item, needs the laptop/second network), production W3.
 **Next steps:** implement POSIX branch + rlimits + facade, tests, CI workflow, push + watch CI, docs, verify + commit.
+
+---
+
+## 2026-12-13 - Sprint 45: Linux Sandbox Parity (close)
+**Goal:** Close the "Linux sandbox parity" hardening gap: `--sandbox` isolates on Linux, proven by GitHub Actions on ubuntu-latest.
+**Changes:**
+- POSIX sandbox (apps/worker/worker/sandbox/sandbox.py): run_in_sandbox branches on os.name; _run_posix launches the runner via subprocess with the scrubbed env (+CC_SANDBOX_MEMORY_BYTES/CPU_SECONDS), using `unshare --user --map-root-user --net --fork` kernel network namespace when a cached probe (`unshare … true`) succeeds, else loud fallback to rlimits + Sprint 44 socket guard; parent timeout kill preserved. Windows Job Object path untouched
+- Runner: _apply_posix_limits() applies RLIMIT_AS/RLIMIT_CPU from env before the network guard (POSIX only; failures ignored, parent timeout still bounds wall time)
+- Facade: sandbox_available() dispatches by platform (native.available on Windows, resource-module check on POSIX); capability discovery and worker --status/--diagnostics use it (diagnostics integrity text is platform-aware)
+- Import safety: native.py WinDLL loading guarded by os.name=="nt" (module now imports cleanly on POSIX; handles are None there and every entry point already refuses)
+- Tests: apps/worker/tests/test_sandbox_posix.py (5, skipif-not-posix: facade, hello roundtrip, real kdf completion through the marker, canary probe blocked, memory rlimit kills greedy child) + existing sandbox suite re-gated on the facade with Windows-only tests explicitly skipif-not-nt
+- CI: .github/workflows/ci.yml (new) -- pytest matrix windows-latest + ubuntu-latest (Python 3.12, runtime reqs + pytest/pytest-asyncio/pytest-randomly) and a dashboard build job (Node 20)
+- Docs: docs/linux-sandbox.md (parity matrix incl. honest gaps: no FS integrity labels, no per-unit NPROC cap), README status, quick-reference.md (CI watch commands), VERSION -> 0.1.0-sprint45
+- CI-driven fixes (found only by the new Linux/3.12 matrix): jobs.py postponed annotations (JobStatusData forward ref was a NameError on Python 3.12, masked locally by 3.14 lazy annotations); worker CPU discovery falls back to platform.machine() when platform.processor() is empty (Linux runners)
+**Tests run:**
+- Local (Windows): targeted sandbox suites 24 passed + 5 POSIX skipped; full suite 683 passed + 5 skipped (both orders verified pre-CI-push)
+- GitHub Actions run 49081357404 (after CI fixes): pytest ubuntu-latest PASS (1m22s -- POSIX sandbox tests executed and passed on Linux), pytest windows-latest PASS (10m2s), dashboard build PASS. Earlier runs 49079394634/49079521187/49079696019 failed fast on missing pytest, then the 3.12 annotation NameError, then the WinDLL import crash -- each fixed forward (commits d27928c, 5dbff76, 8570084, 5947498, 22b6b97)
+**Decisions:**
+- Netns-first with guard fallback: `unshare --user --net` gives true kernel egress isolation (incl. native code) when unprivileged user namespaces work; where they don't, the Sprint 44 guard + rlimits still apply and the boundary line says so loudly.
+- CI is part of the deliverable, not an afterthought: the dev host is Windows, so ubuntu-latest is the only place POSIX paths execute; the workflow pins Python 3.12 (the repo's stated stack) which also caught the annotation bug local 3.14 hid.
+- Parity gaps are documented, not papered over: no filesystem integrity labels and no per-unit process cap on Linux (RLIMIT_NPROC is per-uid).
+**Next steps (hardening sequence, one at a time):**
+- Next: cross-network contributor test -- this item needs the laptop on a non-LAN path (e.g. Tailscale/hotspot) joining the coordinator over TLS (--ca-bundle/onboarding token) and completing verified work.
+- Worker auto-update remains check-only. Public enrollment stays NO-GO until all readiness blockers are met (see GET /beta/readiness).
 - Then: cross-network contributor test (this is the item that needs the laptop/second network). Worker auto-update remains check-only. Public enrollment stays NO-GO until all readiness blockers are met (see GET /beta/readiness).
 - Then: Linux sandbox parity, cross-network contributor test. Worker auto-update remains check-only. Public enrollment stays NO-GO until all readiness blockers are met (see GET /beta/readiness).
 - Then: network-isolated real workloads, Linux sandbox parity, cross-network contributor test. Public enrollment stays NO-GO until all blockers are met (see GET /beta/readiness).
