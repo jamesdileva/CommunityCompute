@@ -3,10 +3,12 @@
 All values overridable via environment / `.env` (never commit `.env`).
 Env names: COORDINATOR_HOST, COORDINATOR_PORT, DATABASE_URL, LOG_LEVEL,
 HEARTBEAT_TIMEOUT_SECONDS, LEASE_DURATION_SECONDS, AUTH_ENABLED,
-WORKLOAD_SIGNING_KEY.
+WORKLOAD_SIGNING_KEY, COORDINATOR_SSL_CERTFILE, COORDINATOR_SSL_KEYFILE,
+ALLOW_INSECURE_HTTP.
 """
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -18,6 +20,13 @@ class Settings(BaseSettings):
 
     coordinator_host: str = "127.0.0.1"
     coordinator_port: int = 8000
+    # Sprint 41 (TLS hardening): serving TLS is fail-closed. Setting both
+    # cert+key makes scripts/serve_coordinator.py serve HTTPS/WSS; binding a
+    # non-loopback host without them is refused at startup unless the explicit
+    # ALLOW_INSECURE_HTTP dev override is set (trusted LAN only).
+    coordinator_ssl_certfile: str = ""
+    coordinator_ssl_keyfile: str = ""
+    allow_insecure_http: bool = False
     database_url: str = "sqlite:///./communitycompute.db"
     log_level: str = "info"
     heartbeat_timeout_seconds: int = 60
@@ -96,3 +105,48 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+_LOOPBACK_HOSTS = frozenset({"localhost", "::1"})
+
+
+def is_loopback_host(host: str) -> bool:
+    """True for loopback binds (127.0.0.0/8, localhost, ::1) — dev HTTP is OK there."""
+    normalized = (host or "").strip().lower()
+    return normalized in _LOOPBACK_HOSTS or normalized.startswith("127.")
+
+
+def tls_configured(settings: Settings) -> bool:
+    """True when both halves of the serving certificate are configured."""
+    return bool(settings.coordinator_ssl_certfile
+                and settings.coordinator_ssl_keyfile)
+
+
+def tls_configuration_error(settings: Settings) -> str | None:
+    """Fail-closed TLS guard (Sprint 41): an error string, or None to serve.
+
+    Enforced in the app lifespan (and by scripts/serve_coordinator.py):
+    - cert/key must be set together and the files must exist;
+    - a non-loopback bind without TLS is refused unless the operator sets
+      the explicit ALLOW_INSECURE_HTTP dev override (trusted LAN only).
+    """
+    cert = (settings.coordinator_ssl_certfile or "").strip()
+    key = (settings.coordinator_ssl_keyfile or "").strip()
+    if bool(cert) != bool(key):
+        return ("COORDINATOR_SSL_CERTFILE and COORDINATOR_SSL_KEYFILE must "
+                "be set together")
+    if cert:
+        missing = [p for p in (cert, key) if not Path(p).exists()]
+        if missing:
+            return f"TLS cert/key file(s) not found: {', '.join(missing)}"
+        return None
+    if not is_loopback_host(settings.coordinator_host) \
+            and not settings.allow_insecure_http:
+        return (
+            f"refusing to serve plain HTTP on non-loopback "
+            f"COORDINATOR_HOST={settings.coordinator_host!r}: set "
+            "COORDINATOR_SSL_CERTFILE/COORDINATOR_SSL_KEYFILE and serve via "
+            "scripts/serve_coordinator.py, or set ALLOW_INSECURE_HTTP=true "
+            "for trusted-LAN development only"
+        )
+    return None

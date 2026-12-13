@@ -30,7 +30,7 @@ from app.api.resources import router as resources_router
 from app.api.work import router as work_router
 from app.api.workers import router as workers_router
 from app.api.ws import router as ws_router
-from app.config import get_settings
+from app.config import get_settings, tls_configuration_error
 from app.db import init_db
 from packages.protocol.signing import DEV_SIGNING_KEY
 
@@ -44,6 +44,10 @@ log = logging.getLogger("coordinator")
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    tls_error = tls_configuration_error(settings)
+    if tls_error is not None:
+        log.critical("refusing to start: %s", tls_error)
+        raise RuntimeError(tls_error)
     init_db()
     log.info("coordinator up db=%s", settings.database_url)
     if settings.workload_signing_key == DEV_SIGNING_KEY:

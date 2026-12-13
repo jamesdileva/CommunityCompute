@@ -34,6 +34,7 @@ from worker.config import (  # noqa: E402
     get_or_create_worker_id,
     get_tls_verify,
     get_worker_id_file,
+    plaintext_http_refused,
 )
 from worker.registration import build_payload, register_worker  # noqa: E402
 from worker.offers import parse_offer, publish_offers  # noqa: E402
@@ -69,6 +70,17 @@ def _is_unauthorized(exc: Exception) -> bool:
     """True for HTTP 401 (bad/revoked/missing bearer) — Sprint 20 fail-fast."""
     response = getattr(exc, "response", None)
     return getattr(response, "status_code", None) == 401
+
+
+def _refuse_plaintext(coordinator_url: str, insecure: bool) -> bool:
+    """Sprint 41: True (already reported) when plaintext HTTP must be refused."""
+    if plaintext_http_refused(coordinator_url, insecure):
+        print(f"[worker] REFUSED: plaintext http:// to non-loopback coordinator "
+              f"({coordinator_url}) - use https:// (with --ca-bundle if the "
+              "cert is private), or pass --insecure for trusted-LAN dev only",
+              flush=True)
+        return True
+    return False
 
 
 def ping_coordinator(
@@ -566,6 +578,8 @@ def run_worker(args: argparse.Namespace, stop_event: threading.Event,
     tls_verify = get_tls_verify(args.ca_bundle, args.insecure)
     id_file = get_worker_id_file(args.worker_id_file)
 
+    if args.enroll and _refuse_plaintext(coordinator_url, args.insecure):
+        return 2
     if args.enroll:
         # Enrollment: exchange the operator's token for a credential, persist, exit.
         try:
@@ -606,6 +620,9 @@ def run_worker(args: argparse.Namespace, stop_event: threading.Event,
         print("[worker] auto-start removed" if remove_autostart()
               else "[worker] auto-start was not installed", flush=True)
         return 0
+    if (args.check_update or args.status or args.diagnostics) \
+            and _refuse_plaintext(coordinator_url, args.insecure):
+        return 2
     if args.check_update:
         return _check_update(coordinator_url, args.timeout, tls_verify)
     if args.status:
@@ -619,6 +636,8 @@ def run_worker(args: argparse.Namespace, stop_event: threading.Event,
     if args.insecure:
         print("[worker] WARNING: --insecure skips TLS verification "
               "(dev self-signed certs only, never across the open internet)", flush=True)
+    if _refuse_plaintext(coordinator_url, args.insecure):
+        return 2
 
     policy_file = _policy_file(args)
     if args.pause:

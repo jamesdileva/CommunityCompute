@@ -1159,4 +1159,37 @@ Proven locally (PC A = this PC `james` 192.168.4.68 → localhost coordinator); 
 **Next steps:**
 - Roadmap complete through Sprint 40 (M9 done at Sprint 38; S39 W2 demo; S40 W3 measured negative). Remaining roadmap items are the open-ended W3 research questions, now answered with measurements; further work is product hardening.
 - Before open public enrollment: TLS everywhere, rate limiting + abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test.
+
+---
+
+## 2026-12-13 - Sprint 41: TLS Hardening (scope)
+**Goal:** Close the "No TLS" public-enrollment blocker (docs/public-beta-readiness.md; readiness `tls_enforced`).
+**Scope (confirmed with user, one hardening item at a time):**
+- In: coordinator SSL cert/key settings + `scripts/serve_coordinator.py` launcher; fail-closed startup guard (non-loopback bind without TLS refused unless explicit `ALLOW_INSECURE_HTTP=true` dev override; cert/key pairing + existence checked); readiness `tls_enforced` derived from config; worker refusal of plaintext `http://` to non-loopback coordinators unless `--insecure`; `docs/tls.md` runbook; `.env.example` entries; tests + live HTTPS proof.
+- Out: the other hardening items (rate limiting/abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test) -- sequenced separately; reverse-proxy termination; dashboard code changes (relative API URLs already inherit the serving scheme).
+**Next steps:** implement coordinator guard/launcher/readiness, worker guard, tests, live proof, docs, verify + commit.
+
+---
+
+## 2026-12-13 - Sprint 41: TLS Hardening (close)
+**Goal:** Close the "No TLS" public-enrollment blocker (hardening sequence, one item at a time).
+**Changes:**
+- Coordinator: COORDINATOR_SSL_CERTFILE/COORDINATOR_SSL_KEYFILE + ALLOW_INSECURE_HTTP settings; tls_configuration_error()/tls_configured()/is_loopback_host() fail-closed guard enforced in the app lifespan (non-loopback bind without TLS refused, cert/key pairing + file existence checked, loopback dev exempt); scripts/serve_coordinator.py env-driven launcher (ssl kwargs, exit 2 on refusal)
+- Readiness: tls_enforced blocker now derived from TLS config (met when cert+key set) instead of hardcoded False; docs/public-beta-readiness.md blocker #1 updated (decision still NO-GO -- other blockers remain)
+- Worker: plaintext_http_refused()/is_loopback_host() in worker/config.py; run_worker refuses http:// to non-loopback coordinators (exit 2, before any registration) on enroll/check-update/status/diagnostics/once/loop paths unless --insecure; loopback + https always allowed
+- Docs/config: docs/tls.md runbook (dev cert, worker --ca-bundle, dashboard HTTPS origin, guard table), .env.example TLS entries (plus distributed_linreg in the sample rate card), quick-reference.md TLS section, README status, VERSION -> 0.1.0-sprint41
+- Tests: apps/coordinator/tests/test_tls_hardening.py (7: loopback allowed, non-loopback requires TLS, explicit insecure override, cert/key pairing+existence, readiness derivation both ways, serve launcher kwargs/guard, tls demo verdict); apps/worker/tests/test_tls_guard.py (5: loopback matrix, refusal matrix, run-once refusal makes no register call, --insecure and https proceed); exit proof scripts/tls_demo.py (dev cert -> HTTPS coordinator -> worker registers with --ca-bundle -> plaintext fails -> non-loopback refusal exit 2)
+- Drive-by flake fix: test_ws_client test_wait_sleeps_full_interval_when_quiet threshold 0.05 -> 0.04 (Event.wait granularity returned 0.0499s on this host; observed failing in isolation during Sprint 41 verification, unrelated code path)
+**Tests run:**
+- full suite both orders -> 643 passed (was 631); ruff clean on new files (pre-existing worker/main.py import-block findings untouched)
+- Live: `python scripts/tls_demo.py` twice from clean temp dirs -> https health ok, worker registered over TLS exit 0, plaintext to TLS port rejected, serve_coordinator non-loopback refusal exit 2, exit 0 both runs
+**Decisions:**
+- Fail-closed at the bind layer, not docs-only: a non-loopback bind without TLS cannot start (lifespan + launcher), so "TLS everywhere" is enforced rather than advisory; loopback dev flow is untouched and ALLOW_INSECURE_HTTP is an explicit, greppable override.
+- Readiness derives tls_enforced from config so /beta/readiness is evidence: operators can see met=true only when a cert/key is actually configured. The overall public decision remains NO-GO until the other blockers close.
+- Worker guard mirrors the coordinator's loopback definition so LAN dev with --insecure stays possible while accidental plaintext-to-LAN/internet defaults are refused before any credential traffic.
+- Dashboard needed no code change: relative API URLs inherit the serving origin's scheme; docs/tls.md states the HTTPS-origin requirement.
+**Next steps (hardening sequence, one at a time):**
+- Next: rate limiting + abuse detection (readiness blocker `rate_limiting`).
+- Then: operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test. Public enrollment stays NO-GO until all blockers are met (see GET /beta/readiness).
+- Before open public enrollment: TLS everywhere, rate limiting + abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test.
 - Before open public enrollment: TLS everywhere, rate limiting + abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test.

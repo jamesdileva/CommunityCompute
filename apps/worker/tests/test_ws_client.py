@@ -154,7 +154,9 @@ def test_wait_sleeps_full_interval_when_quiet():
     stop, wake = threading.Event(), threading.Event()
     started = time.monotonic()
     _wait_for_next_tick(stop, wake, 0.05)
-    assert time.monotonic() - started >= 0.05
+    # >=80% of the interval: Event.wait timeout granularity can return a
+    # hair early on some hosts (flake observed at exactly 0.05, Sprint 41).
+    assert time.monotonic() - started >= 0.04
 
 
 def test_wait_breaks_early_on_stop():

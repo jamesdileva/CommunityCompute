@@ -184,10 +184,20 @@ def build_readiness(
 
     # Public enrollment additionally requires the network to be safe on the
     # open internet -- none of these are true for the prototype.
+    tls_on = bool(
+        getattr(settings, "coordinator_ssl_certfile", "")
+        and getattr(settings, "coordinator_ssl_keyfile", "")
+    )
     public_blockers = [
-        {"item": "tls_enforced", "met": False,
-         "detail": "The coordinator serves plain HTTP in the prototype; TLS is a "
-                   "public-networking task, not a LAN one."},
+        {"item": "tls_enforced", "met": tls_on,
+         "detail": (
+             "TLS cert/key configured; serve via scripts/serve_coordinator.py "
+             "and have workers verify (--ca-bundle or platform trust)."
+             if tls_on else
+             "The coordinator serves plain HTTP unless "
+             "COORDINATOR_SSL_CERTFILE/COORDINATOR_SSL_KEYFILE are set "
+             "(Sprint 41 fail-closed guard; see docs/tls.md)."
+         )},
         {"item": "real_workloads", "met": False,
          "detail": "Only deterministic stub workloads exist; no sandboxed AI "
                    "runtime is bundled."},

@@ -46,8 +46,11 @@ the statuses from live state and returns `invited_beta: "go"`.
 These are the reasons public enrollment is NO-GO today. They are properties of
 the prototype, not bugs:
 
-1. **No TLS.** The coordinator serves plain HTTP; public traffic must be
-   encrypted end-to-end.
+1. **TLS.** Sprint 41 made serving fail-closed: non-loopback binds require
+   `COORDINATOR_SSL_CERTFILE`/`COORDINATOR_SSL_KEYFILE` (see `docs/tls.md`),
+   `/beta/readiness` derives `tls_enforced` from that config, and workers
+   refuse plaintext HTTP off-loopback. The remaining blockers below still
+   keep the public decision at NO-GO.
 2. **No real workloads.** Only deterministic stub workloads exist; no sandboxed
    AI runtime is bundled, and there is no network-isolated execution required
    for real workloads.

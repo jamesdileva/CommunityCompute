@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import uuid
 from pathlib import Path
+from urllib.parse import urlparse
 
 
 def get_coordinator_url(explicit: str | None = None) -> str:
@@ -36,6 +37,27 @@ def get_tls_verify(
     if insecure:
         return False
     return ca_bundle or True
+
+
+def is_loopback_host(hostname: str | None) -> bool:
+    """True for loopback targets (127.0.0.0/8, localhost, ::1)."""
+    host = (hostname or "").strip().lower()
+    return host in {"localhost", "::1"} or host.startswith("127.")
+
+
+def plaintext_http_refused(coordinator_url: str, insecure: bool = False) -> bool:
+    """Sprint 41 fail-closed transport guard.
+
+    Plaintext http:// is refused for every non-loopback coordinator unless
+    the operator explicitly passes --insecure (dev only). Loopback dev and
+    https:// (wss:// derives from it) are always allowed.
+    """
+    if insecure:
+        return False
+    parsed = urlparse(coordinator_url)
+    if parsed.scheme != "http":
+        return False
+    return not is_loopback_host(parsed.hostname)
 
 
 def get_or_create_worker_id(id_file: Path) -> str:

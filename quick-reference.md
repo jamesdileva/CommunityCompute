@@ -415,6 +415,20 @@ python scripts/w3_benchmark.py
 #    nodes > GPU speedup; WAN RTT infeasible for small models; latency
 #    never improves under layer-splitting).
 
+# TLS hardening (Sprint 41): fail-closed serving. Loopback dev = plain HTTP OK;
+# non-loopback bind REQUIRES cert+key (startup refuses otherwise).
+# COORDINATOR_SSL_CERTFILE=cert.pem COORDINATOR_SSL_KEYFILE=key.pem
+python scripts/serve_coordinator.py
+#    -> env-driven host/port + https when cert/key set; exit 2 on refusal.
+#    dev cert: python scripts/gen_dev_cert.py --out dev-tls --host 127.0.0.1
+#    worker: --coordinator-url https://<host>:8443 --ca-bundle dev-tls.pem
+#    (worker refuses http:// to non-loopback hosts unless --insecure)
+#    ALLOW_INSECURE_HTTP=true = explicit trusted-LAN dev override only.
+python scripts/tls_demo.py
+#    -> exit 0 only when: https health ok, worker registers over TLS,
+#       plaintext to TLS port fails, non-loopback no-TLS refused.
+#    docs/tls.md is the runbook. GET /beta/readiness tls_enforced now derived.
+
 # Dev DB reset (prototype: disposable; additive bootstrap covers added columns,
 # but removed constraints — e.g. Sprint 8's dropped (job,seq) unique — need a reset)
 Remove-Item communitycompute.db -ErrorAction SilentlyContinue

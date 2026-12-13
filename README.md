@@ -2,7 +2,7 @@
 
 > Community-powered distributed compute network that turns idle consumer PCs into a pool of AI/compute workers.
 
-**Status:** Sprint 40 - W3 research: a measured feasibility study of tightly-coupled distributed AI (no production W3 path). The harness (`scripts/w3_benchmark.py`) measures layer compute, loopback throughput, and activation-compression error on this host, then compares layer-split consumer nodes against a centralized GPU under 5x/10x/20x speedup assumptions: wins exist only with more nodes than the GPU speedup (8 nodes vs 5x in the grid; 27/324 configs), WAN RTT kills small-model cases, and single-sequence latency never improves — see `docs/research/w3-feasibility.md`. Earlier: Sprint 39 W2 coordinated reduction (`distributed_linreg`); Sprint 38 marketplace; Sprint 37 paid compute. See `docs/pricing.md`, `docs/marketplace.md`, and `docs/distributed-workloads.md`. No real money moves and no payouts are executed.
+**Status:** Sprint 41 - TLS hardening (hardening sequence, one item at a time): coordinator serving is fail-closed — non-loopback binds require `COORDINATOR_SSL_CERTFILE`/`COORDINATOR_SSL_KEYFILE` via `scripts/serve_coordinator.py` (loopback dev exempt, `ALLOW_INSECURE_HTTP=true` is the explicit trusted-LAN override), `/beta/readiness` derives `tls_enforced` from config, and workers refuse plaintext HTTP to non-loopback coordinators unless `--insecure`. Live HTTPS proof in `scripts/tls_demo.py`; runbook in `docs/tls.md`. Earlier: Sprint 40 W3 measured research (no production W3 path); Sprint 39 W2 coordinated reduction. No real money moves and no payouts are executed.
 
 ## Core loop (stable abstraction)
 
