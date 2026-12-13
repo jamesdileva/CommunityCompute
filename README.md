@@ -2,7 +2,7 @@
 
 > Community-powered distributed compute network that turns idle consumer PCs into a pool of AI/compute workers.
 
-**Status:** Sprint 39 - advanced distributed (W2) workloads: `distributed_linreg`, a coordinated-reduction workload where workers return exact integer sufficient statistics per dataset shard and the coordinator barrier-reduces them into regression coefficients (O(1) payload per unit, signed definition, 15c rate-card price, live 1-vs-3-worker overhead proof). No protocol/message changes and no W3 work. Earlier: Sprint 38 marketplace (contributor `--offer` asks matched to prepaid demand, settlement pays the ask, network keeps the spread); Sprint 37 paid compute experiment; Sprint 36 public community network. See `docs/pricing.md`, `docs/marketplace.md`, and `docs/distributed-workloads.md`. No real money moves and no payouts are executed.
+**Status:** Sprint 40 - W3 research: a measured feasibility study of tightly-coupled distributed AI (no production W3 path). The harness (`scripts/w3_benchmark.py`) measures layer compute, loopback throughput, and activation-compression error on this host, then compares layer-split consumer nodes against a centralized GPU under 5x/10x/20x speedup assumptions: wins exist only with more nodes than the GPU speedup (8 nodes vs 5x in the grid; 27/324 configs), WAN RTT kills small-model cases, and single-sequence latency never improves — see `docs/research/w3-feasibility.md`. Earlier: Sprint 39 W2 coordinated reduction (`distributed_linreg`); Sprint 38 marketplace; Sprint 37 paid compute. See `docs/pricing.md`, `docs/marketplace.md`, and `docs/distributed-workloads.md`. No real money moves and no payouts are executed.
 
 ## Core loop (stable abstraction)
 

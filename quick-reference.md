@@ -405,6 +405,16 @@ python scripts/coordinated_reduction_demo.py --coordinator-url http://127.0.0.1:
 #       overhead (wall_fast - wall_slow/N) <= 60% (best-of-2 walls; exit 0).
 #    docs/distributed-workloads.md has the measured numbers + caveats.
 
+# W3 research (Sprint 40): measured feasibility of tightly-coupled AI.
+# No production W3 path -- research harness + report only.
+python scripts/w3_benchmark.py
+#    -> measured layer compute + loopback throughput + fp32/fp16/int8
+#       compression error on this host; crossover vs a modeled centralized
+#       GPU (5x/10x/20x) over LAN/WAN links and 2/4/8 nodes.
+#    docs/research/w3-feasibility.md = Sprint 40 verdict (wins need
+#    nodes > GPU speedup; WAN RTT infeasible for small models; latency
+#    never improves under layer-splitting).
+
 # Dev DB reset (prototype: disposable; additive bootstrap covers added columns,
 # but removed constraints — e.g. Sprint 8's dropped (job,seq) unique — need a reset)
 Remove-Item communitycompute.db -ErrorAction SilentlyContinue

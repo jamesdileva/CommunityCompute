@@ -1126,3 +1126,37 @@ Proven locally (PC A = this PC `james` 192.168.4.68 → localhost coordinator); 
 **Next steps:**
 - Sprint 40+ (roadmap): W3 research -- measured comparison against a centralized GPU; document why if distributed loses. No W3 engineering until measured.
 - Before open public enrollment: TLS everywhere, rate limiting + abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test.
+
+---
+
+## 2026-12-13 - Sprint 40: W3 Research (scope)
+**Goal:** Investigate tightly coupled distributed AI (roadmap Sprint 40+): consumer bandwidth vs model parallelism, compression, locality-aware scheduling, high-bandwidth clusters, nearby-machine micro-clusters.
+**Exit condition (verbatim from roadmap):** Do not define success as "we made it work." Success is a measured comparison against a centralized GPU. If distributed execution is slower or more expensive, document why.
+**Scope (confirmed with user):**
+- In: measurement study only (`scripts/w3_benchmark.py` + `docs/research/w3-feasibility.md` + tests): layer-split stub with measured per-layer compute; measured loopback throughput anchoring simulated consumer links (10/50/100/1000 Mbps x 1/20/80 ms RTT); activation compression sweep (fp32/fp16/int8: bytes + error); crossover bandwidth vs a centralized GPU under 5x/10x/20x compute-speedup assumptions across model sizes and node counts; per-question verdicts (bandwidth, compression, locality, clusters, micro-clusters).
+- Out: production W3 path (no split-inference workload, no protocol/scheduler changes), real distributed training, new dependencies (numpy optional in the script with pure-Python fallback; host torch is CPU-only so no literal GPU baseline is runnable here — GPU compared via stated speedup assumptions).
+**Next steps:** build harness, pin math with tests, run live, write measured report, verify + commit.
+
+---
+
+## 2026-12-13 - Sprint 40: W3 Research (close)
+**Goal:** Investigate tightly coupled distributed AI (roadmap Sprint 40+).
+**Exit condition (verbatim from roadmap):** Do not define success as "we made it work." Success is a measured comparison against a centralized GPU. If distributed execution is slower or more expensive, document why. -- Met as a measured negative/narrow result (below); no production W3 path built.
+**Changes:**
+- Research harness: scripts/w3_benchmark.py -- deterministic MLP stub (measured per-layer compute, best-of-repeats; numpy when available, pure-Python fallback), measured loopback socket throughput, activation compression sweep (fp32/fp16/int8 bytes + RMSE on real stub activations), analytic link model (bytes/bandwidth + RTT) over LAN 1Gbps/1ms, WAN 100Mbps/20ms, WAN 25Mbps/80ms, and a 324-config crossover grid (hidden 128..1024 x nodes 2/4/8 x GPU speedup 5/10/20x) computing required bandwidth for GPU parity, throughput, and single-sequence latency
+- Report: docs/research/w3-feasibility.md (generated measured sections + curated interpretation): wins exist only at 8 nodes vs a 5x GPU (27/324 in the saved run; 21/324 on rerun -- borderline rows flip with host variance, structural verdicts unchanged); representative hidden=256/fp32 needs ~11 Mbps LAN parity in the saved run (~27 Mbps on rerun) and is RTT-infeasible at 25Mbps/80ms; int8 cuts bytes/required bandwidth ~4x at RMSE 0.0035; latency never improves under layer-splitting
+- Tests: apps/coordinator/tests/test_w3_benchmark.py (13: transfer formula/monotonicity, byte counts, quantization error ordering, loopback sanity, nodes>GPU feasibility gate, RTT infeasibility, required-bandwidth scaling with arithmetic intensity, latency invariant, compute/stub determinism, computed verdicts, report rendering)
+- VERSION -> 0.1.0-sprint40; README status + quick-reference.md W3 section
+**Tests run:**
+- test_w3_benchmark.py -> 13 passed
+- full suite both orders -> 631 passed (was 618)
+- Live harness: `python scripts/w3_benchmark.py --output docs/research/w3-feasibility.md` -> per-layer 52.29ms (numpy, seq64/hidden256), loopback measured 3.6-18 Gbps across runs, compression table + crossover grid as in the report; rerun to stdout reproduced all structural verdicts (21/324 wins, same gates)
+**Decisions:**
+- Measurement study, not a prototype: the roadmap explicitly forbids defining success as "we made it work," and the measured comparison says tightly-coupled splitting loses outside a narrow corner (more nodes than the GPU's compute advantage + LAN locality). No scheduler/protocol/production changes.
+- GPU arm is modeled, not faked: this host's torch is CPU-only (AMD GPU has no usable runtime), so centralized-GPU time = measured CPU compute / stated speedup (5/10/20x sensitivity). WAN links are analytic serialization+RTT anchored to measured loopback.
+- Verdicts are computed from the grid in code (summarize()), not hardcoded prose, so rerunning the harness on other hardware updates the conclusion honestly.
+- Revisit trigger documented: order-of-magnitude more nodes per job, or a runnable real GPU baseline on this hardware.
+**Next steps:**
+- Roadmap complete through Sprint 40 (M9 done at Sprint 38; S39 W2 demo; S40 W3 measured negative). Remaining roadmap items are the open-ended W3 research questions, now answered with measurements; further work is product hardening.
+- Before open public enrollment: TLS everywhere, rate limiting + abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test.
+- Before open public enrollment: TLS everywhere, rate limiting + abuse detection, operator-endpoint auth, network-isolated real workloads, Linux sandbox parity, cross-network contributor test.
